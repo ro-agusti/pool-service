@@ -28,7 +28,7 @@
   }
 </script>
 
-<div class="max-w-2xl mx-auto px-4 py-8">
+<div class="mx-auto px-4 py-8">
   <div class="mb-6">
     <a href="/settings" class="text-sm text-slate-500 hover:text-slate-700">← Settings</a>
     <h1 class="text-xl font-semibold text-slate-900 mt-2">Integrations</h1>

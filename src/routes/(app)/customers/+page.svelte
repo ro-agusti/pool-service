@@ -56,7 +56,7 @@
   }
 </script>
 
-<div class="max-w-2xl">
+<div >
   <!-- Header -->
   <div class="flex items-center justify-between mb-6">
     <div>
