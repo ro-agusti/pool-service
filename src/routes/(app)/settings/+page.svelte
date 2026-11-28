@@ -3,7 +3,7 @@
   let { data }: { data: PageData } = $props()
 </script>
 
-<div class="max-w-2xl">
+<div>
   <h1 class="text-xl font-semibold text-text mb-6">Settings</h1>
 
   <div class="bg-card border border-border rounded-xl overflow-hidden">

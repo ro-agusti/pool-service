@@ -136,7 +136,7 @@
   }
 </script>
 
-<div class="max-w-2xl">
+<div>
   <!-- Header -->
   <div class="mb-4">
     <a href="/route?date={selectedDate}" class="text-sm text-muted hover:text-text transition-colors">← Route</a>

@@ -355,7 +355,7 @@ function applyRecToChemical(paramName: string) {
   function removePhoto(i: number) { photos = photos.filter((_, idx) => idx !== i) }
 </script>
 
-<div class="max-w-2xl">
+<div>
   <div class="mb-6">
     <a href="/visits/{visit.id}{fromRoute ? '?from=route' : ''}" class="text-sm text-muted hover:text-text transition-colors">← Visit</a>
     <h1 class="text-xl font-semibold text-text mt-2">{checklist ? 'Edit checklist' : 'Checklist'}</h1>

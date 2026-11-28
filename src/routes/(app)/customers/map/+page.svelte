@@ -218,7 +218,7 @@ return eligA - eligB
   })
 </script>
 
-<div class="max-w-2xl">
+<div>
   <div class="mb-4">
     <a href="/customers" class="text-sm text-muted hover:text-text transition-colors">← Customers</a>
     <div class="flex items-center justify-between mt-2">

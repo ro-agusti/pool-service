@@ -116,7 +116,7 @@ let trendAlerts = $derived(
 )
 </script>
 
-<div class="max-w-2xl">
+<div>
   <!-- Header -->
   <div class="mb-4">
     <div class="flex items-center gap-3 mb-2">

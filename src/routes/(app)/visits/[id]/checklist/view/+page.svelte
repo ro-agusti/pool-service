@@ -42,7 +42,7 @@
   }
 </script>
 
-<div class="max-w-2xl">
+<div>
   <!-- Header -->
   <div class="mb-6">
     <button onclick={() => history.back()} class="text-sm text-muted hover:text-text transition-colors">← Back</button>

@@ -65,7 +65,7 @@
   }
 </script>
 
-<div class="max-w-2xl">
+<div>
   <!-- Header -->
   <div class="mb-6">
     <a href="/settings/team" class="text-sm text-muted hover:text-text transition-colors">← Team</a>

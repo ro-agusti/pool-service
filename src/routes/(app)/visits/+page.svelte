@@ -103,7 +103,7 @@
   }
 </script>
 
-<div class="max-w-2xl">
+<div>
 
   <!-- Toggle -->
   <div class="flex items-center gap-1 mb-4 bg-surface border border-border rounded-lg p-1 w-fit">

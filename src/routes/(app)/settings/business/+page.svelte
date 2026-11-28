@@ -98,7 +98,7 @@
   }
 </script>
 
-<div class="max-w-2xl">
+<div>
   <div class="mb-6">
     <a href="/settings" class="text-sm text-muted hover:text-text transition-colors">← Settings</a>
     <div class="flex items-center justify-between mt-2">
