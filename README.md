@@ -21,23 +21,24 @@ Most field service tools are built for enterprise. ClearWave is built for the te
 
 ## Tech stack
 
-| Layer | Technology |
-|---|---|
-| Frontend + Backend | SvelteKit 5 (Svelte 5 Runes) |
-| Database + Auth | Supabase (PostgreSQL + RLS) |
-| Styling | Tailwind CSS v4 |
-| Deploy | Cloudflare Pages |
-| Maps + Routes | Google Maps API + Routes API |
-| AI | Claude API (claude-sonnet-4-20250514) |
-| Storage | Supabase Storage |
-| PDF | jsPDF + autotable |
-| Cron | Supabase Edge Functions + pg_cron |
+| Layer              | Technology                            |
+| ------------------ | ------------------------------------- |
+| Frontend + Backend | SvelteKit 5 (Svelte 5 Runes)          |
+| Database + Auth    | Supabase (PostgreSQL + RLS)           |
+| Styling            | Tailwind CSS v4                       |
+| Deploy             | Cloudflare Pages                      |
+| Maps + Routes      | Google Maps API + Routes API          |
+| AI                 | Claude API (claude-sonnet-4-20250514) |
+| Storage            | Supabase Storage                      |
+| PDF                | jsPDF + autotable                     |
+| Cron               | Supabase Edge Functions + pg_cron     |
 
 ---
 
 ## Features
 
 ### Auth & roles
+
 - Admin / technician roles
 - Admin: full access to all features, customers, settings and team management
 - Technician: sees only their assigned visits and customers
@@ -45,12 +46,14 @@ Most field service tools are built for enterprise. ClearWave is built for the te
 - Admin can create technicians from Settings → Team
 
 ### Customers & properties
+
 - Customer list with search (filtered by role)
 - Properties with pool details (type, volume, equipment)
 - Address autocomplete with Google Places API
 - Automatic geocoding (lat/lng) on save
 
 ### Service plans
+
 - Weekly / fortnightly / monthly recurrence
 - Automatic visit generation 42 days ahead
 - Cron job (Supabase Edge Function) extends visits weekly automatically
@@ -59,6 +62,7 @@ Most field service tools are built for enterprise. ClearWave is built for the te
 - Assign technician per plan
 
 ### Visits
+
 - Day / month calendar view with visit dots
 - Week strip with navigation
 - Start / complete / skip with reason
@@ -67,6 +71,7 @@ Most field service tools are built for enterprise. ClearWave is built for the te
 - Invoice badge (pending / paid) in visit list
 
 ### Checklist
+
 - Tasks from product catalog (services)
 - Water test: pH, free chlorine, alkalinity, stabiliser, salt, calcium hardness
 - Live color indicators (green/amber/red) against ideal ranges
@@ -77,6 +82,7 @@ Most field service tools are built for enterprise. ClearWave is built for the te
 - Notes
 
 ### Route
+
 - Weekly strip to navigate between days
 - Daily map with visit pins and status colors
 - One-tap route optimization (Google Routes API)
@@ -85,6 +91,7 @@ Most field service tools are built for enterprise. ClearWave is built for the te
 - Nearby visits — find pending visits in the next 3 days within 20km of your route
 
 ### Invoicing
+
 - Auto-generated from checklist (services + chemicals × unit price)
 - Preview before saving
 - Download PDF (jsPDF)
@@ -93,11 +100,13 @@ Most field service tools are built for enterprise. ClearWave is built for the te
 - Invoice badge visible in visits list and property history
 
 ### Products & pricing
+
 - Admin manages a catalog of services and chemicals with unit prices
 - Custom sort order (↑↓)
 - Chemicals appear in checklist with quantity input and live price calculation
 
 ### Settings (admin only)
+
 - Products & Pricing
 - Team management (create / delete technicians)
 
@@ -129,13 +138,17 @@ src/
 │   │       ├── products/
 │   │       └── team/
 │   └── api/
-│       ├── ai-suggest/     ← Claude: water test recommendations
 │       ├── ai-day/         ← Claude: day optimizer
-│       └── nearby-visits/  ← visits within radius
+│       └── xero/           ← OAuth connect + callback
 ├── lib/
-│   └── supabase/
-│       ├── client.ts
-│       └── server.ts
+│   ├── components/         ← StatusBadge, shared form components
+│   ├── server/             ← service-role client, org guards, visits, Xero
+│   ├── supabase/           ← browser + server clients
+│   ├── utils/              ← dates, format, geo, sets
+│   ├── constants.ts
+│   ├── database.ts         ← typed DB (generated types + JSON columns)
+│   ├── database.types.ts   ← generated: npm run db:types
+│   └── google-maps.ts      ← single Maps loader, marker helpers
 └── supabase/
     └── functions/
         └── extend-visits/  ← weekly cron
@@ -146,6 +159,7 @@ src/
 ## Getting started
 
 ### Prerequisites
+
 - Node.js 18+
 - Supabase account
 - Google Cloud account (Maps + Places + Routes + Geocoding APIs enabled)
@@ -176,24 +190,24 @@ ANTHROPIC_API_KEY=sk-ant-...
 
 ## Roadmap
 
-| Feature | Status |
-|---|---|
-| Setup: SvelteKit + Supabase + Tailwind + Auth | ✅ |
-| Customers + properties + geocoding | ✅ |
-| Service plans + visits + checklist + AI water test | ✅ |
-| Daily route map + Google Routes optimization | ✅ |
-| AI day optimizer ("What should I do next?") | ✅ |
-| Visit history in property detail | ✅ |
-| Nearby visits feature | ✅ |
-| Products catalog + auto-pricing in checklist | ✅ |
-| Invoicing + PDF + email | ✅ |
-| Cron for automatic visit extension | ✅ |
-| Auth + roles (admin / technician) | ✅ |
-| Forgot password / reset password | ✅ |
-| Landing page + home dashboard | ✅ |
-| Deploy to Cloudflare Pages | ✅ |
-| PWA + offline sync | ⬜ |
-| Billing / multi-tenant onboarding | ⬜ |
+| Feature                                            | Status |
+| -------------------------------------------------- | ------ |
+| Setup: SvelteKit + Supabase + Tailwind + Auth      | ✅     |
+| Customers + properties + geocoding                 | ✅     |
+| Service plans + visits + checklist + AI water test | ✅     |
+| Daily route map + Google Routes optimization       | ✅     |
+| AI day optimizer ("What should I do next?")        | ✅     |
+| Visit history in property detail                   | ✅     |
+| Nearby visits feature                              | ✅     |
+| Products catalog + auto-pricing in checklist       | ✅     |
+| Invoicing + PDF + email                            | ✅     |
+| Cron for automatic visit extension                 | ✅     |
+| Auth + roles (admin / technician)                  | ✅     |
+| Forgot password / reset password                   | ✅     |
+| Landing page + home dashboard                      | ✅     |
+| Deploy to Cloudflare Pages                         | ✅     |
+| PWA + offline sync                                 | ⬜     |
+| Billing / multi-tenant onboarding                  | ⬜     |
 
 ---
 
