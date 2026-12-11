@@ -1,13 +1,13 @@
-import { json } from '@sveltejs/kit'
-import type { RequestHandler } from './$types'
-import { ANTHROPIC_API_KEY } from '$env/static/private'
+import { json } from '@sveltejs/kit';
+import type { RequestHandler } from './$types';
+import { ANTHROPIC_API_KEY } from '$env/static/private';
 
 export const POST: RequestHandler = async ({ request }) => {
-  const { properties, technicians } = await request.json()
+	const { properties, technicians } = await request.json();
 
-  const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+	const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const prompt = `You are an expert field service route optimizer for a pool cleaning company in Australia.
+	const prompt = `You are an expert field service route optimizer for a pool cleaning company in Australia.
 
 Your task: assign each property to the most suitable technician, optimizing for:
 1. Geographic clustering — technicians should have nearby properties to minimize travel
@@ -38,30 +38,30 @@ Respond ONLY with a JSON array, no markdown, no explanation:
   }
 ]
 
-Include ALL properties in the response, even those that don't change.`
+Include ALL properties in the response, even those that don't change.`;
 
-  const response = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-api-key': ANTHROPIC_API_KEY,
-      'anthropic-version': '2023-06-01'
-    },
-    body: JSON.stringify({
-      model: 'claude-sonnet-4-20250514',
-      max_tokens: 4000,
-      messages: [{ role: 'user', content: prompt }]
-    })
-  })
+	const response = await fetch('https://api.anthropic.com/v1/messages', {
+		method: 'POST',
+		headers: {
+			'Content-Type': 'application/json',
+			'x-api-key': ANTHROPIC_API_KEY,
+			'anthropic-version': '2023-06-01'
+		},
+		body: JSON.stringify({
+			model: 'claude-sonnet-4-20250514',
+			max_tokens: 4000,
+			messages: [{ role: 'user', content: prompt }]
+		})
+	});
 
-  const data = await response.json()
-  const text = data.content?.[0]?.text ?? '[]'
+	const data = await response.json();
+	const text = data.content?.[0]?.text ?? '[]';
 
-  try {
-    const clean = text.replace(/```json\n?|\n?```/g, '').trim()
-    const recommendations = JSON.parse(clean)
-    return json({ recommendations })
-  } catch {
-    return json({ recommendations: [] })
-  }
-}
+	try {
+		const clean = text.replace(/```json\n?|\n?```/g, '').trim();
+		const recommendations = JSON.parse(clean);
+		return json({ recommendations });
+	} catch {
+		return json({ recommendations: [] });
+	}
+};

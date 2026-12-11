@@ -1,12 +1,19 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Database } from '$lib/database';
 
 declare global {
-  namespace App {
-    interface Locals {
-      supabase: SupabaseClient
-      user: { id: string; org_id: string; role: string; name: string; email: string } | null
-    }
-  }
+	namespace App {
+		interface Locals {
+			supabase: SupabaseClient<Database>;
+			user: {
+				id: string;
+				org_id: string;
+				role: string;
+				name: string | null;
+				email: string | null;
+			} | null;
+		}
+	}
 }
 
-export {}
+export {};

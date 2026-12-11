@@ -1,14 +1,12 @@
 // src/routes/(app)/settings/team/+page.server.ts
 import { fail } from '@sveltejs/kit';
-import { createClient } from '@supabase/supabase-js';
-import { PUBLIC_SUPABASE_URL } from '$env/static/public';
-import { SUPABASE_SERVICE_ROLE_KEY } from '$env/static/private';
 import { belongsToOrg } from '$lib/server/guards';
 import type { Actions, PageServerLoad } from './$types';
+import { supabaseAdmin as admin } from '$lib/server/supabase-admin';
+import { todayISO } from '$lib/utils/dates';
 
 export const load: PageServerLoad = async ({ locals }) => {
-	const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
-	const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' });
+	const today = todayISO();
 	const { data: team } = await admin
 		.from('users')
 		.select('id, name, email, role, phone, address, working_days, active, away_from, away_to')
@@ -17,7 +15,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 		.order('name');
 
 	// Compute status for each member
-	const teamWithStatus = (team ?? []).map((m: any) => {
+	const teamWithStatus = (team ?? []).map((m) => {
 		let status: 'active' | 'away' | 'deactivated' = 'active';
 		if (m.active === false) {
 			status = 'deactivated';
@@ -43,8 +41,6 @@ export const actions: Actions = {
 		if (!name || !email || !password)
 			return fail(400, { error: 'Name, email and password are required' });
 		if (password.length < 6) return fail(400, { error: 'Password must be at least 6 characters' });
-
-		const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 
 		const { data: authUser, error: authError } = await admin.auth.admin.createUser({
 			email,
@@ -84,7 +80,6 @@ export const actions: Actions = {
 			return fail(404, { error: 'Team member not found' });
 		}
 
-		const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 		await admin.auth.admin.deleteUser(userId);
 		await admin.from('users').delete().eq('id', userId).eq('org_id', locals.user!.org_id);
 

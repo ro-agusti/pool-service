@@ -1,0 +1,142 @@
+import { error } from '@sveltejs/kit';
+import { supabaseAdmin } from './supabase-admin';
+import { addDays, dayOfWeek, todayISO } from '$lib/utils/dates';
+import type { VisitStatus } from '$lib/constants';
+
+// ── Status changes ───────────────────────────────────────────────────────────
+
+export type { VisitStatus };
+
+export interface VisitChanges {
+	status?: VisitStatus;
+	scheduledDate?: string;
+	technicianId?: string;
+	skipReason?: string | null;
+}
+
+/** A visit's values before the change, available to build the log reason. */
+export interface VisitSnapshot {
+	id: string;
+	status: VisitStatus;
+	scheduled_date: string;
+	technician_id: string | null;
+}
+
+interface Actor {
+	id: string;
+	org_id: string;
+}
+
+/**
+ * Applies `changes` to the given visits of the actor's org and writes one
+ * visit_logs row per visit with the real previous status/date.
+ * Ids that don't exist or belong to another org are ignored.
+ * Returns the ids that were updated.
+ */
+export async function updateVisits(
+	actor: Actor,
+	visitIds: string[],
+	changes: VisitChanges,
+	reason?: string | ((before: VisitSnapshot) => string)
+): Promise<string[]> {
+	if (visitIds.length === 0) return [];
+
+	const { data: before, error: readError } = await supabaseAdmin
+		.from('visits')
+		.select('id, status, scheduled_date, technician_id')
+		.eq('org_id', actor.org_id)
+		.in('id', visitIds);
+	if (readError) error(500, 'Could not load visits');
+	if (!before?.length) return [];
+
+	const ids = before.map((v) => v.id);
+
+	const { error: updateError } = await supabaseAdmin
+		.from('visits')
+		.update({
+			...(changes.status !== undefined && { status: changes.status }),
+			...(changes.scheduledDate !== undefined && { scheduled_date: changes.scheduledDate }),
+			...(changes.technicianId !== undefined && { technician_id: changes.technicianId }),
+			...(changes.skipReason !== undefined && { skip_reason: changes.skipReason })
+		})
+		.eq('org_id', actor.org_id)
+		.in('id', ids);
+	if (updateError) error(500, 'Could not update visits');
+
+	await supabaseAdmin.from('visit_logs').insert(
+		(before as VisitSnapshot[]).map((v) => ({
+			visit_id: v.id,
+			org_id: actor.org_id,
+			changed_by: actor.id,
+			old_status: v.status,
+			new_status: changes.status ?? v.status,
+			...(changes.scheduledDate !== undefined && {
+				old_date: v.scheduled_date,
+				new_date: changes.scheduledDate
+			}),
+			reason: typeof reason === 'function' ? reason(v) : reason
+		}))
+	);
+
+	return ids;
+}
+
+/** Single-visit version of updateVisits. Returns false if the visit wasn't found in the actor's org. */
+export async function updateVisit(
+	actor: Actor,
+	visitId: string,
+	changes: VisitChanges,
+	reason?: string | ((before: VisitSnapshot) => string)
+): Promise<boolean> {
+	return (await updateVisits(actor, [visitId], changes, reason)).length > 0;
+}
+
+// ── Recurring visit generation ───────────────────────────────────────────────
+
+/** How far ahead recurring visits are generated. Keep in sync with supabase/functions/extend-visits. */
+export const VISIT_HORIZON_DAYS = 42;
+
+const INTERVAL_DAYS: Record<string, number> = { weekly: 7, fortnightly: 14, monthly: 28 };
+
+export interface PlanVisitsInput {
+	planId: string;
+	propertyId: string;
+	orgId: string;
+	technicianId: string;
+	recurrence: string;
+	/** Monday = 0 … Sunday = 6 */
+	dayOfWeek: number;
+	time: string;
+	/** 'YYYY-MM-DD'; generation starts at the later of this and today. */
+	startDate: string;
+}
+
+/**
+ * Inserts the pending recurring visits of a service plan, from
+ * max(startDate, today) up to today + VISIT_HORIZON_DAYS.
+ */
+export async function generatePlanVisits(plan: PlanVisitsInput) {
+	const today = todayISO();
+	const horizon = addDays(today, VISIT_HORIZON_DAYS);
+	const interval = INTERVAL_DAYS[plan.recurrence] ?? 28;
+
+	const from = plan.startDate > today ? plan.startDate : today;
+	let date = addDays(from, (plan.dayOfWeek - dayOfWeek(from) + 7) % 7);
+
+	const visits = [];
+	while (date <= horizon) {
+		visits.push({
+			org_id: plan.orgId,
+			property_id: plan.propertyId,
+			service_plan_id: plan.planId,
+			technician_id: plan.technicianId,
+			type: 'recurring',
+			scheduled_date: date,
+			scheduled_time: plan.time,
+			status: 'pending'
+		});
+		date = addDays(date, interval);
+	}
+
+	if (visits.length > 0) await supabaseAdmin.from('visits').insert(visits);
+}

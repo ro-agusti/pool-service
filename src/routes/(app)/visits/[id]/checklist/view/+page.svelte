@@ -1,138 +1,144 @@
 <script lang="ts">
-  import type { PageData } from './$types'
+	import type { PageData } from './$types';
+	import { formatTime } from '$lib/utils/format';
 
-  let { data }: { data: PageData } = $props()
-  let { visit, checklist, productMap } = $derived(data)
+	let { data }: { data: PageData } = $props();
+	let { visit, checklist, productMap } = $derived(data);
 
-  function formatDate(dateStr: string): string {
-    return new Date(dateStr + 'T00:00:00').toLocaleDateString('en-AU', {
-      weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
-    })
-  }
+	function formatDate(dateStr: string): string {
+		return new Date(dateStr + 'T00:00:00').toLocaleDateString('en-AU', {
+			weekday: 'long',
+			day: 'numeric',
+			month: 'long',
+			year: 'numeric'
+		});
+	}
 
-  function formatTime(t: string | null): string {
-    if (!t) return ''
-    const [h, m] = t.slice(0, 5).split(':').map(Number)
-    const ampm = h < 12 ? 'AM' : 'PM'
-    const h12 = h === 0 ? 12 : h > 12 ? h - 12 : h
-    return `${h12}:${String(m).padStart(2, '0')} ${ampm}`
-  }
+	const waterParams = [
+		{ key: 'ph', label: 'pH', unit: '', min: 7.2, max: 7.6 },
+		{ key: 'chlorine', label: 'Free chlorine', unit: 'ppm', min: 1, max: 3 },
+		{ key: 'alkalinity', label: 'Alkalinity', unit: 'ppm', min: 80, max: 120 },
+		{ key: 'stabiliser', label: 'Stabiliser (CYA)', unit: 'ppm', min: 30, max: 50 },
+		{ key: 'salt', label: 'Salt', unit: 'ppm', min: 3000, max: 4500 },
+		{ key: 'calcium_hardness', label: 'Calcium hardness', unit: 'ppm', min: 200, max: 400 }
+	];
 
-  const waterParams = [
-    { key: 'ph',               label: 'pH',               unit: '',    min: 7.2,  max: 7.6 },
-    { key: 'chlorine',         label: 'Free chlorine',    unit: 'ppm', min: 1,    max: 3 },
-    { key: 'alkalinity',       label: 'Alkalinity',       unit: 'ppm', min: 80,   max: 120 },
-    { key: 'stabiliser',       label: 'Stabiliser (CYA)', unit: 'ppm', min: 30,   max: 50 },
-    { key: 'salt',             label: 'Salt',             unit: 'ppm', min: 3000, max: 4500 },
-    { key: 'calcium_hardness', label: 'Calcium hardness', unit: 'ppm', min: 200,  max: 400 },
-  ]
+	function getStatus(val: number | null, min: number, max: number) {
+		if (val == null) return 'empty';
+		if (val < min) return 'low';
+		if (val > max) return 'high';
+		return 'ok';
+	}
 
-  function getStatus(val: number | null, min: number, max: number) {
-    if (val == null) return 'empty'
-    if (val < min) return 'low'
-    if (val > max) return 'high'
-    return 'ok'
-  }
-
-  const statusStyle = {
-    ok:    { badge: 'bg-green-100 text-green-700', text: 'OK' },
-    low:   { badge: 'bg-amber-100 text-amber-700', text: 'Low' },
-    high:  { badge: 'bg-red-100 text-red-700',     text: 'High' },
-    empty: { badge: '',                             text: '' },
-  }
+	const statusStyle = {
+		ok: { badge: 'bg-green-100 text-green-700', text: 'OK' },
+		low: { badge: 'bg-amber-100 text-amber-700', text: 'Low' },
+		high: { badge: 'bg-red-100 text-red-700', text: 'High' },
+		empty: { badge: '', text: '' }
+	};
 </script>
 
 <div>
-  <!-- Header -->
-  <div class="mb-6">
-    <button onclick={() => history.back()} class="text-sm text-muted hover:text-text transition-colors">← Back</button>
-    <h1 class="text-xl font-semibold text-text mt-2">Last visit checklist</h1>
-    <p class="text-sm text-muted">{formatDate(visit.scheduled_date)}{#if visit.scheduled_time} · {formatTime(visit.scheduled_time)}{/if}</p>
-  </div>
+	<!-- Header -->
+	<div class="mb-6">
+		<button
+			onclick={() => history.back()}
+			class="text-sm text-muted hover:text-text transition-colors">← Back</button
+		>
+		<h1 class="text-xl font-semibold text-text mt-2">Last visit checklist</h1>
+		<p class="text-sm text-muted">
+			{formatDate(visit.scheduled_date)}{#if visit.scheduled_time}
+				· {formatTime(visit.scheduled_time)}{/if}
+		</p>
+	</div>
 
-  {#if !checklist}
-    <div class="bg-card border border-border rounded-xl p-8 text-center text-muted text-sm">
-      No checklist was recorded for this visit
-    </div>
-  {:else}
-    <div class="space-y-3">
+	{#if !checklist}
+		<div class="bg-card border border-border rounded-xl p-8 text-center text-muted text-sm">
+			No checklist was recorded for this visit
+		</div>
+	{:else}
+		<div class="space-y-3">
+			<!-- Tasks completed -->
+			{#if checklist.tasks_completed?.length}
+				<div class="bg-card border border-border rounded-xl overflow-hidden">
+					<p class="text-sm font-medium text-text px-4 py-3 border-b border-border">
+						Tasks completed
+					</p>
+					<div class="divide-y divide-border">
+						{#each checklist.tasks_completed as taskId}
+							<div class="px-4 py-3 flex items-center gap-3">
+								<span class="w-1.5 h-1.5 rounded-full bg-green-500 flex-shrink-0"></span>
+								<span class="text-sm text-text">{productMap?.[taskId] ?? taskId}</span>
+							</div>
+						{/each}
+					</div>
+				</div>
+			{/if}
 
-      <!-- Tasks completed -->
-      {#if checklist.tasks_completed?.length > 0}
-        <div class="bg-card border border-border rounded-xl overflow-hidden">
-          <p class="text-sm font-medium text-text px-4 py-3 border-b border-border">Tasks completed</p>
-          <div class="divide-y divide-border">
-            {#each checklist.tasks_completed as taskId}
-              <div class="px-4 py-3 flex items-center gap-3">
-                <span class="w-1.5 h-1.5 rounded-full bg-green-500 flex-shrink-0"></span>
-                <span class="text-sm text-text">{productMap?.[taskId] ?? taskId}</span>
-              </div>
-            {/each}
-          </div>
-        </div>
-      {/if}
+			<!-- Water test -->
+			<div class="bg-card border border-border rounded-xl overflow-hidden">
+				<p class="text-sm font-medium text-text px-4 py-3 border-b border-border">Water test</p>
+				<div class="divide-y divide-border">
+					{#each waterParams as param}
+						{@const val = (checklist as any)[param.key]}
+						{@const status = getStatus(val, param.min, param.max)}
+						{#if val != null}
+							<div class="px-4 py-3 flex items-center justify-between">
+								<span class="text-sm text-muted">{param.label}</span>
+								<div class="flex items-center gap-2">
+									<span class="text-sm font-medium text-text"
+										>{val}{param.unit ? ' ' + param.unit : ''}</span
+									>
+									{#if status !== 'empty'}
+										<span class="text-xs px-2 py-0.5 rounded-full {statusStyle[status].badge}">
+											{statusStyle[status].text}
+										</span>
+									{/if}
+								</div>
+							</div>
+						{/if}
+					{/each}
+				</div>
+			</div>
 
-      <!-- Water test -->
-      <div class="bg-card border border-border rounded-xl overflow-hidden">
-        <p class="text-sm font-medium text-text px-4 py-3 border-b border-border">Water test</p>
-        <div class="divide-y divide-border">
-          {#each waterParams as param}
-            {@const val = (checklist as any)[param.key]}
-            {@const status = getStatus(val, param.min, param.max)}
-            {#if val != null}
-              <div class="px-4 py-3 flex items-center justify-between">
-                <span class="text-sm text-muted">{param.label}</span>
-                <div class="flex items-center gap-2">
-                  <span class="text-sm font-medium text-text">{val}{param.unit ? ' ' + param.unit : ''}</span>
-                  {#if status !== 'empty'}
-                    <span class="text-xs px-2 py-0.5 rounded-full {statusStyle[status].badge}">
-                      {statusStyle[status].text}
-                    </span>
-                  {/if}
-                </div>
-              </div>
-            {/if}
-          {/each}
-        </div>
-      </div>
+			<!-- Chemicals -->
+			{#if checklist.chemicals_added?.length}
+				<div class="bg-card border border-border rounded-xl overflow-hidden">
+					<p class="text-sm font-medium text-text px-4 py-3 border-b border-border">
+						Chemicals added
+					</p>
+					<div class="divide-y divide-border">
+						{#each checklist.chemicals_added as chem}
+							<div class="px-4 py-3 flex items-center justify-between">
+								<span class="text-sm text-text">{chem.name}</span>
+								<span class="text-sm text-muted">{chem.amount} {chem.unit}</span>
+							</div>
+						{/each}
+					</div>
+				</div>
+			{/if}
 
-      <!-- Chemicals -->
-      {#if checklist.chemicals_added?.length > 0}
-        <div class="bg-card border border-border rounded-xl overflow-hidden">
-          <p class="text-sm font-medium text-text px-4 py-3 border-b border-border">Chemicals added</p>
-          <div class="divide-y divide-border">
-            {#each checklist.chemicals_added as chem}
-              <div class="px-4 py-3 flex items-center justify-between">
-                <span class="text-sm text-text">{chem.name}</span>
-                <span class="text-sm text-muted">{chem.amount} {chem.unit}</span>
-              </div>
-            {/each}
-          </div>
-        </div>
-      {/if}
+			<!-- Photos -->
+			{#if checklist.photos?.length}
+				<div class="bg-card border border-border rounded-xl p-4">
+					<p class="text-sm font-medium text-text mb-3">Photos</p>
+					<div class="grid grid-cols-3 gap-2">
+						{#each checklist.photos as url}
+							<a href={url} target="_blank" class="aspect-square">
+								<img src={url} alt="Visit photo" class="w-full h-full object-cover rounded-lg" />
+							</a>
+						{/each}
+					</div>
+				</div>
+			{/if}
 
-      <!-- Photos -->
-      {#if checklist.photos?.length > 0}
-        <div class="bg-card border border-border rounded-xl p-4">
-          <p class="text-sm font-medium text-text mb-3">Photos</p>
-          <div class="grid grid-cols-3 gap-2">
-            {#each checklist.photos as url}
-              <a href={url} target="_blank" class="aspect-square">
-                <img src={url} alt="Visit photo" class="w-full h-full object-cover rounded-lg" />
-              </a>
-            {/each}
-          </div>
-        </div>
-      {/if}
-
-      <!-- Notes -->
-      {#if checklist.notes}
-        <div class="bg-card border border-border rounded-xl p-4">
-          <p class="text-sm font-medium text-text mb-1">Notes</p>
-          <p class="text-sm text-muted">{checklist.notes}</p>
-        </div>
-      {/if}
-
-    </div>
-  {/if}
+			<!-- Notes -->
+			{#if checklist.notes}
+				<div class="bg-card border border-border rounded-xl p-4">
+					<p class="text-sm font-medium text-text mb-1">Notes</p>
+					<p class="text-sm text-muted">{checklist.notes}</p>
+				</div>
+			{/if}
+		</div>
+	{/if}
 </div>
