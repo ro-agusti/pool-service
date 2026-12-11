@@ -386,7 +386,6 @@
                   return async ({ update }) => { await update(); skipVisitId = null; skipReason = '' }
                 }}>
                   <input type="hidden" name="visitId" value={visit.id} />
-                  <input type="hidden" name="oldStatus" value={visit.status} />
                   <p class="text-xs text-muted mt-3 mb-2">Why are you skipping?</p>
                   <textarea name="skipReason" bind:value={skipReason} rows="2"
                     placeholder="e.g. Gate locked, no access"
@@ -411,8 +410,6 @@
                   return async ({ update }) => { await update(); rescheduleVisitId = null }
                 }}>
                   <input type="hidden" name="visitId" value={visit.id} />
-                  <input type="hidden" name="oldDate" value={selectedDate} />
-                  <input type="hidden" name="oldTechId" value={visit.technician_id} />
                   <div class="grid grid-cols-2 gap-2 mb-3">
                     <div>
                       <label class="block text-xs text-muted mb-1">New date</label>
@@ -446,7 +443,6 @@
                 {#if visit.status !== 'in_progress'}
                   <form method="POST" action="?/startVisit" use:enhance class="flex-1">
                     <input type="hidden" name="visitId" value={visit.id} />
-                    <input type="hidden" name="oldStatus" value={visit.status} />
                     <button type="submit" class="w-full py-2 bg-primary text-white text-xs font-medium rounded-lg hover:bg-primary-dark transition-colors">
                       Start visit
                     </button>
@@ -498,7 +494,6 @@
                 }}>
                   <input type="hidden" name="visitId" value={visit.id} />
                   <input type="hidden" name="targetDate" value={selectedDate} />
-                  <input type="hidden" name="oldDate" value={visit.scheduled_date} />
                   <button type="submit" class="px-2 py-1 text-xs text-primary border border-primary/30 rounded-lg hover:bg-primary/5 transition-colors">
                     → {selectedDate === today ? 'Today' : selectedDate}
                   </button>

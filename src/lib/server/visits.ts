@@ -1,5 +1,96 @@
+import { error } from '@sveltejs/kit'
 import { supabaseAdmin } from './supabase-admin'
 import { addDays, dayOfWeek, todayISO } from '$lib/utils/dates'
+
+// ── Status changes ───────────────────────────────────────────────────────────
+
+export type VisitStatus = 'pending' | 'in_progress' | 'completed' | 'skipped' | 'cancelled'
+
+export interface VisitChanges {
+  status?: VisitStatus
+  scheduledDate?: string
+  technicianId?: string
+  skipReason?: string | null
+}
+
+/** A visit's values before the change, available to build the log reason. */
+export interface VisitSnapshot {
+  id: string
+  status: VisitStatus
+  scheduled_date: string
+  technician_id: string | null
+}
+
+interface Actor {
+  id: string
+  org_id: string
+}
+
+/**
+ * Applies `changes` to the given visits of the actor's org and writes one
+ * visit_logs row per visit with the real previous status/date.
+ * Ids that don't exist or belong to another org are ignored.
+ * Returns the ids that were updated.
+ */
+export async function updateVisits(
+  actor: Actor,
+  visitIds: string[],
+  changes: VisitChanges,
+  reason?: string | ((before: VisitSnapshot) => string)
+): Promise<string[]> {
+  if (visitIds.length === 0) return []
+
+  const { data: before, error: readError } = await supabaseAdmin
+    .from('visits')
+    .select('id, status, scheduled_date, technician_id')
+    .eq('org_id', actor.org_id)
+    .in('id', visitIds)
+  if (readError) error(500, 'Could not load visits')
+  if (!before?.length) return []
+
+  const ids = before.map((v) => v.id)
+
+  const { error: updateError } = await supabaseAdmin
+    .from('visits')
+    .update({
+      ...(changes.status !== undefined && { status: changes.status }),
+      ...(changes.scheduledDate !== undefined && { scheduled_date: changes.scheduledDate }),
+      ...(changes.technicianId !== undefined && { technician_id: changes.technicianId }),
+      ...(changes.skipReason !== undefined && { skip_reason: changes.skipReason })
+    })
+    .eq('org_id', actor.org_id)
+    .in('id', ids)
+  if (updateError) error(500, 'Could not update visits')
+
+  await supabaseAdmin.from('visit_logs').insert(
+    (before as VisitSnapshot[]).map((v) => ({
+      visit_id: v.id,
+      org_id: actor.org_id,
+      changed_by: actor.id,
+      old_status: v.status,
+      new_status: changes.status ?? v.status,
+      ...(changes.scheduledDate !== undefined && {
+        old_date: v.scheduled_date,
+        new_date: changes.scheduledDate
+      }),
+      reason: typeof reason === 'function' ? reason(v) : reason
+    }))
+  )
+
+  return ids
+}
+
+/** Single-visit version of updateVisits. Returns false if the visit wasn't found in the actor's org. */
+export async function updateVisit(
+  actor: Actor,
+  visitId: string,
+  changes: VisitChanges,
+  reason?: string | ((before: VisitSnapshot) => string)
+): Promise<boolean> {
+  return (await updateVisits(actor, [visitId], changes, reason)).length > 0
+}
+
+// ── Recurring visit generation ───────────────────────────────────────────────
 
 /** How far ahead recurring visits are generated. Keep in sync with supabase/functions/extend-visits. */
 export const VISIT_HORIZON_DAYS = 42

@@ -476,9 +476,8 @@
 
             <div class="flex gap-2 pt-2 border-t border-border">
               {#if visit.status === 'pending' || visit.status === 'skipped'}
-                <form method="POST" action="/api/visits/start" class="flex-1">
+                <form method="POST" action="/visits?/startVisit" class="flex-1">
                   <input type="hidden" name="visitId" value={visit.id ?? rv.visit_id} />
-                  <input type="hidden" name="oldStatus" value={visit.status} />
                   <input type="hidden" name="fromRoute" value="true" />
                   <button type="submit"
                     class="w-full py-1.5 bg-primary text-white text-xs font-medium rounded-lg hover:bg-primary-dark transition-colors">

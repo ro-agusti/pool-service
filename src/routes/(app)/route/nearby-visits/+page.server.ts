@@ -2,6 +2,7 @@ import type { PageServerLoad, Actions } from './$types'
 import { PUBLIC_GOOGLE_MAPS_KEY } from '$env/static/public'
 import { fail, redirect } from '@sveltejs/kit'
 import { supabaseAdmin as admin } from '$lib/server/supabase-admin'
+import { updateVisit } from '$lib/server/visits'
 import { todayISO, addDays } from '$lib/utils/dates'
 
 function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
@@ -83,25 +84,14 @@ export const actions: Actions = {
     const form = await request.formData()
     const visitId    = form.get('visitId') as string
     const toDate     = form.get('toDate') as string
-    const fromDate   = form.get('fromDate') as string
 
-
-    const { data: updated } = await admin
-      .from('visits')
-      .update({ scheduled_date: toDate })
-      .eq('id', visitId)
-      .eq('org_id', locals.user!.org_id)
-      .select('id')
-    if (!updated?.length) return fail(404, { error: 'Visit not found' })
-
-    await admin.from('visit_logs').insert({
-      visit_id: visitId,
-      org_id: locals.user!.org_id,
-      changed_by: locals.user!.id,
-      old_date: fromDate,
-      new_date: toDate,
-      reason: 'Moved to route day via nearby visits'
-    })
+    const updated = await updateVisit(
+      locals.user!,
+      visitId,
+      { scheduledDate: toDate },
+      'Moved to route day via nearby visits'
+    )
+    if (!updated) return fail(404, { error: 'Visit not found' })
 
     throw redirect(303, `/route/nearby-visits?date=${toDate}`)
   }

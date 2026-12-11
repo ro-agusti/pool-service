@@ -1,6 +1,7 @@
 import type { PageServerLoad, Actions } from './$types';
 import { fail, redirect } from '@sveltejs/kit';
 import { belongsToOrg } from '$lib/server/guards';
+import { updateVisit } from '$lib/server/visits';
 import { supabaseAdmin as admin } from '$lib/server/supabase-admin';
 import { todayISO, weekOf, monthRange, dayOfWeek } from '$lib/utils/dates';
 
@@ -176,24 +177,10 @@ export const actions: Actions = {
 	startVisit: async ({ request, locals }) => {
 		const form = await request.formData();
 		const visitId = form.get('visitId') as string;
-		const oldStatus = form.get('oldStatus') as string;
 		const fromRoute = form.get('fromRoute') === 'true';
 
-		const { data: updated } = await admin
-			.from('visits')
-			.update({ status: 'in_progress' })
-			.eq('id', visitId)
-			.eq('org_id', locals.user!.org_id)
-			.select('id');
-		if (!updated?.length) return fail(404, { error: 'Visit not found' });
-
-		await admin.from('visit_logs').insert({
-			visit_id: visitId,
-			org_id: locals.user!.org_id,
-			changed_by: locals.user!.id,
-			old_status: oldStatus,
-			new_status: 'in_progress'
-		});
+		if (!(await updateVisit(locals.user!, visitId, { status: 'in_progress' })))
+			return fail(404, { error: 'Visit not found' });
 
 		throw redirect(303, `/visits/${visitId}${fromRoute ? '?from=route' : ''}`);
 	},
@@ -203,101 +190,52 @@ export const actions: Actions = {
 		const visitId = form.get('visitId') as string;
 		const newDate = form.get('newDate') as string;
 		const newTechId = form.get('newTechId') as string;
-		const oldDate = form.get('oldDate') as string;
-		const oldTechId = form.get('oldTechId') as string;
 
 		if (!(await belongsToOrg('users', newTechId, locals.user!.org_id)))
 			return fail(400, { error: 'Invalid technician' });
 
-
-		const { data: updated } = await admin
-			.from('visits')
-			.update({ scheduled_date: newDate, technician_id: newTechId })
-			.eq('id', visitId)
-			.eq('org_id', locals.user!.org_id)
-			.select('id');
-		if (!updated?.length) return fail(404, { error: 'Visit not found' });
-
-		await admin.from('visit_logs').insert({
-			visit_id: visitId,
-			org_id: locals.user!.org_id,
-			changed_by: locals.user!.id,
-			old_date: oldDate,
-			new_date: newDate,
-			old_status: 'pending',
-			new_status: 'pending',
-			reason: `Rescheduled${newTechId !== oldTechId ? ' + technician changed' : ''}`
-		});
+		const updated = await updateVisit(
+			locals.user!,
+			visitId,
+			{ scheduledDate: newDate, technicianId: newTechId },
+			(before) => `Rescheduled${before.technician_id !== newTechId ? ' + technician changed' : ''}`
+		);
+		if (!updated) return fail(404, { error: 'Visit not found' });
 	},
 
 	skipVisit: async ({ request, locals }) => {
 		const form = await request.formData();
 		const visitId = form.get('visitId') as string;
-		const oldStatus = form.get('oldStatus') as string;
 		const skipReason = form.get('skipReason') as string;
 
-		const { data: updated } = await admin
-			.from('visits')
-			.update({ status: 'skipped', skip_reason: skipReason })
-			.eq('id', visitId)
-			.eq('org_id', locals.user!.org_id)
-			.select('id');
-		if (!updated?.length) return fail(404, { error: 'Visit not found' });
-
-		await admin.from('visit_logs').insert({
-			visit_id: visitId,
-			org_id: locals.user!.org_id,
-			changed_by: locals.user!.id,
-			old_status: oldStatus,
-			new_status: 'skipped',
-			reason: skipReason
-		});
+		const updated = await updateVisit(
+			locals.user!,
+			visitId,
+			{ status: 'skipped', skipReason },
+			skipReason
+		);
+		if (!updated) return fail(404, { error: 'Visit not found' });
 	},
 
 	cancelVisit: async ({ request, locals }) => {
 		const form = await request.formData();
 		const visitId = form.get('visitId') as string;
 
-		const { data: updated } = await admin
-			.from('visits')
-			.update({ status: 'cancelled' })
-			.eq('id', visitId)
-			.eq('org_id', locals.user!.org_id)
-			.select('id');
-		if (!updated?.length) return fail(404, { error: 'Visit not found' });
-
-		await admin.from('visit_logs').insert({
-			visit_id: visitId,
-			org_id: locals.user!.org_id,
-			changed_by: locals.user!.id,
-			old_status: 'pending',
-			new_status: 'cancelled'
-		});
+		if (!(await updateVisit(locals.user!, visitId, { status: 'cancelled' })))
+			return fail(404, { error: 'Visit not found' });
 	},
 
 	moveToDay: async ({ request, locals }) => {
 		const form = await request.formData();
 		const visitId = form.get('visitId') as string;
 		const targetDate = form.get('targetDate') as string;
-		const oldDate = form.get('oldDate') as string;
 
-		const { data: updated } = await admin
-			.from('visits')
-			.update({ scheduled_date: targetDate, status: 'pending' })
-			.eq('id', visitId)
-			.eq('org_id', locals.user!.org_id)
-			.select('id');
-		if (!updated?.length) return fail(404, { error: 'Visit not found' });
-
-		await admin.from('visit_logs').insert({
-			visit_id: visitId,
-			org_id: locals.user!.org_id,
-			changed_by: locals.user!.id,
-			old_date: oldDate,
-			new_date: targetDate,
-			old_status: 'skipped',
-			new_status: 'pending',
-			reason: 'Moved from backlog'
-		});
+		const updated = await updateVisit(
+			locals.user!,
+			visitId,
+			{ scheduledDate: targetDate, status: 'pending' },
+			'Moved from backlog'
+		);
+		if (!updated) return fail(404, { error: 'Visit not found' });
 	}
 };

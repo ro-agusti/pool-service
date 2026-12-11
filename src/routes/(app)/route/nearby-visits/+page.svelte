@@ -162,7 +162,6 @@
     <form id="move-form-{v.id}" method="POST" action="?/moveToDay" use:enhance class="hidden">
       <input type="hidden" name="visitId" value={v.id} />
       <input type="hidden" name="toDate" value={selectedDate} />
-      <input type="hidden" name="fromDate" value={v.scheduled_date} />
     </form>
   {/each}
 
@@ -197,7 +196,6 @@
             <form method="POST" action="?/moveToDay" use:enhance class="flex-shrink-0">
               <input type="hidden" name="visitId" value={v.id} />
               <input type="hidden" name="toDate" value={selectedDate} />
-              <input type="hidden" name="fromDate" value={v.scheduled_date} />
               <button type="submit"
                 class="flex items-center gap-1.5 px-3 py-1.5 bg-primary text-white text-xs font-medium rounded-lg hover:bg-primary-dark transition-colors"
                 title="Add to today">

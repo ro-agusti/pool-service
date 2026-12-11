@@ -3,7 +3,7 @@ import { error, redirect } from '@sveltejs/kit'
 import { PUBLIC_GOOGLE_MAPS_KEY } from '$env/static/public'
 import type { PageServerLoad, Actions } from './$types'
 import { supabaseAdmin as admin } from '$lib/server/supabase-admin'
-import { generatePlanVisits } from '$lib/server/visits'
+import { generatePlanVisits, updateVisits } from '$lib/server/visits'
 import { todayISO } from '$lib/utils/dates'
 
 export const load: PageServerLoad = async ({ locals, params }) => {
@@ -97,7 +97,6 @@ export const actions: Actions = {
     const fromDate = form.get('fromDate') as string
     const toDate   = form.get('toDate') as string
 
-    const adminId = locals.user!.id
 
     // Save away period on user
     await admin.from('users')
@@ -113,28 +112,17 @@ export const actions: Actions = {
       .gte('scheduled_date', fromDate)
       .lte('scheduled_date', toDate)
 
-    if (visitsToSkip && visitsToSkip.length > 0) {
-      const ids = visitsToSkip.map((v: any) => v.id)
-      await admin.from('visits')
-        .update({ status: 'skipped', skip_reason: 'Technician away' })
-        .in('id', ids)
-      await admin.from('visit_logs').insert(
-        ids.map((id: string) => ({
-          visit_id: id,
-          org_id: locals.user!.org_id,
-          changed_by: adminId,
-          old_status: 'pending',
-          new_status: 'skipped',
-          reason: `Technician away ${fromDate} to ${toDate}`
-        }))
-      )
-    }
+    await updateVisits(
+      locals.user!,
+      (visitsToSkip ?? []).map((v) => v.id),
+      { status: 'skipped', skipReason: 'Technician away' },
+      `Technician away ${fromDate} to ${toDate}`
+    )
 
     throw redirect(303, `/settings/team/${params.userId}`)
   },
 
   cancelAway: async ({ params, locals }) => {
-    const adminId = locals.user!.id
 
     // Get away period before clearing it
     const { data: member } = await admin
@@ -154,22 +142,12 @@ export const actions: Actions = {
         .gte('scheduled_date', member.away_from)
         .lte('scheduled_date', member.away_to)
 
-      if (visitsToRestore && visitsToRestore.length > 0) {
-        const ids = visitsToRestore.map((v: any) => v.id)
-        await admin.from('visits')
-          .update({ status: 'pending', skip_reason: null })
-          .in('id', ids)
-        await admin.from('visit_logs').insert(
-          ids.map((id: string) => ({
-            visit_id: id,
-            org_id: locals.user!.org_id,
-            changed_by: adminId,
-            old_status: 'skipped',
-            new_status: 'pending',
-            reason: 'Away period cancelled'
-          }))
-        )
-      }
+      await updateVisits(
+        locals.user!,
+        (visitsToRestore ?? []).map((v) => v.id),
+        { status: 'pending', skipReason: null },
+        'Away period cancelled'
+      )
     }
 
     // Clear away period

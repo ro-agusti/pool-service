@@ -1,6 +1,6 @@
 import { error, redirect } from '@sveltejs/kit'
 import type { PageServerLoad, Actions } from './$types'
-import { supabaseAdmin as admin } from '$lib/server/supabase-admin'
+import { updateVisit } from '$lib/server/visits'
 
 export const load: PageServerLoad = async ({ locals, params, url }) => {
   const fromRoute = url.searchParams.get('from') === 'route'
@@ -115,14 +115,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 export const actions: Actions = {
   complete: async ({ params, locals, url }) => {
     const fromRoute = url.searchParams.get('from') === 'route'
-    await admin.from('visits').update({ status: 'completed' }).eq('id', params.id)
-    await admin.from('visit_logs').insert({
-      visit_id: params.id,
-      org_id: locals.user!.org_id,
-      changed_by: locals.user!.id,
-      old_status: 'in_progress',
-      new_status: 'completed',
-    })
+    if (!(await updateVisit(locals.user!, params.id, { status: 'completed' }))) error(404, 'Visit not found')
     throw redirect(303, fromRoute ? `/visits/${params.id}?from=route` : `/visits`)
   },
 
@@ -130,18 +123,8 @@ export const actions: Actions = {
     const fromRoute = url.searchParams.get('from') === 'route'
     const form = await request.formData()
     const skipReason = form.get('skipReason') as string
-    await admin
-      .from('visits')
-      .update({ status: 'skipped', skip_reason: skipReason })
-      .eq('id', params.id)
-    await admin.from('visit_logs').insert({
-      visit_id: params.id,
-      org_id: locals.user!.org_id,
-      changed_by: locals.user!.id,
-      old_status: 'in_progress',
-      new_status: 'skipped',
-      reason: skipReason,
-    })
+    const updated = await updateVisit(locals.user!, params.id, { status: 'skipped', skipReason }, skipReason)
+    if (!updated) error(404, 'Visit not found')
     throw redirect(303, fromRoute ? `/route` : `/visits`)
   },
 }
