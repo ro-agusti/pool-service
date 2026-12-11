@@ -138,13 +138,17 @@ src/
 │   │       ├── products/
 │   │       └── team/
 │   └── api/
-│       ├── ai-suggest/     ← Claude: water test recommendations
 │       ├── ai-day/         ← Claude: day optimizer
-│       └── nearby-visits/  ← visits within radius
+│       └── xero/           ← OAuth connect + callback
 ├── lib/
-│   └── supabase/
-│       ├── client.ts
-│       └── server.ts
+│   ├── components/         ← StatusBadge, shared form components
+│   ├── server/             ← service-role client, org guards, visits, Xero
+│   ├── supabase/           ← browser + server clients
+│   ├── utils/              ← dates, format, geo, sets
+│   ├── constants.ts
+│   ├── database.ts         ← typed DB (generated types + JSON columns)
+│   ├── database.types.ts   ← generated: npm run db:types
+│   └── google-maps.ts      ← single Maps loader, marker helpers
 └── supabase/
     └── functions/
         └── extend-visits/  ← weekly cron
