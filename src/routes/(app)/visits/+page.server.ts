@@ -29,7 +29,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 
 	// Month calendar dots
 	const [sy, sm] = selectedDate.split('-').map(Number);
-	const { start: monthStart, end: monthEnd } = monthRange(sy, sm)
+	const { start: monthStart, end: monthEnd } = monthRange(sy, sm);
 
 	const monthQuery = locals.supabase
 		.from('visits')
@@ -126,7 +126,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
       )
     `
 			)
-      .eq('org_id', locals.user!.org_id) 
+			.eq('org_id', locals.user!.org_id)
 			.gte('scheduled_date', weekDays[0])
 			.lte('scheduled_date', weekDays[6])
 			.in('status', ['pending', 'in_progress', 'completed'])
@@ -148,7 +148,9 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 				// working_days usa 1=Mon...7=Sun, dayOfWeek usa 0=Mon...6=Sun
 				const worksThisDay = (tech.working_days ?? [1, 2, 3, 4, 5]).includes(dow + 1);
 				const visits = dayVisits.filter((v) => v.technician_id === tech.id);
-				const suburbs = [...new Set(visits.map((v) => v.properties?.suburb).filter((s): s is string => !!s))];
+				const suburbs = [
+					...new Set(visits.map((v) => v.properties?.suburb).filter((s): s is string => !!s))
+				];
 				return {
 					techId: tech.id,
 					techName: tech.name,
@@ -164,18 +166,17 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		});
 	}
 
-  // Technicians for reschedule selector (admin only)
-let technicians: { id: string; name: string | null; working_days: number[] | null }[] = []
-if (isAdmin) {
-  const { data: techs } = await admin
-    .from('users')
-    .select('id, name, working_days')
-    .eq('org_id', locals.user!.org_id)
-    .eq('active', true)
-    .order('name')
-  technicians = techs ?? []
-}
-
+	// Technicians for reschedule selector (admin only)
+	let technicians: { id: string; name: string | null; working_days: number[] | null }[] = [];
+	if (isAdmin) {
+		const { data: techs } = await admin
+			.from('users')
+			.select('id, name, working_days')
+			.eq('org_id', locals.user!.org_id)
+			.eq('active', true)
+			.order('name');
+		technicians = techs ?? [];
+	}
 
 	return {
 		visits,

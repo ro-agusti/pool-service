@@ -1,9 +1,9 @@
-import { XERO_CLIENT_ID, XERO_CLIENT_SECRET } from '$env/static/private'
-import { supabaseAdmin } from './supabase-admin'
+import { XERO_CLIENT_ID, XERO_CLIENT_SECRET } from '$env/static/private';
+import { supabaseAdmin } from './supabase-admin';
 
 export interface XeroAuth {
-  token: string
-  tenantId: string
+	token: string;
+	tenantId: string;
 }
 
 /**
@@ -12,49 +12,49 @@ export interface XeroAuth {
  * or the refresh fails.
  */
 export async function getXeroToken(orgId: string): Promise<XeroAuth | null> {
-  const { data } = await supabaseAdmin
-    .from('integrations')
-    .select('tenant_id, access_token, refresh_token, token_expires_at')
-    .eq('org_id', orgId)
-    .eq('provider', 'xero')
-    .maybeSingle()
+	const { data } = await supabaseAdmin
+		.from('integrations')
+		.select('tenant_id, access_token, refresh_token, token_expires_at')
+		.eq('org_id', orgId)
+		.eq('provider', 'xero')
+		.maybeSingle();
 
-  if (!data?.access_token || !data.refresh_token || !data.tenant_id || !data.token_expires_at) {
-    return null
-  }
+	if (!data?.access_token || !data.refresh_token || !data.tenant_id || !data.token_expires_at) {
+		return null;
+	}
 
-  const needsRefresh = new Date(data.token_expires_at).getTime() < Date.now() + 60_000
-  if (!needsRefresh) return { token: data.access_token, tenantId: data.tenant_id }
+	const needsRefresh = new Date(data.token_expires_at).getTime() < Date.now() + 60_000;
+	if (!needsRefresh) return { token: data.access_token, tenantId: data.tenant_id };
 
-  const res = await fetch('https://identity.xero.com/connect/token', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/x-www-form-urlencoded',
-      Authorization: `Basic ${btoa(`${XERO_CLIENT_ID}:${XERO_CLIENT_SECRET}`)}`
-    },
-    body: new URLSearchParams({
-      grant_type: 'refresh_token',
-      refresh_token: data.refresh_token
-    })
-  })
+	const res = await fetch('https://identity.xero.com/connect/token', {
+		method: 'POST',
+		headers: {
+			'Content-Type': 'application/x-www-form-urlencoded',
+			Authorization: `Basic ${btoa(`${XERO_CLIENT_ID}:${XERO_CLIENT_SECRET}`)}`
+		},
+		body: new URLSearchParams({
+			grant_type: 'refresh_token',
+			refresh_token: data.refresh_token
+		})
+	});
 
-  if (!res.ok) return null
+	if (!res.ok) return null;
 
-  const tokens = (await res.json()) as {
-    access_token: string
-    refresh_token: string
-    expires_in: number
-  }
+	const tokens = (await res.json()) as {
+		access_token: string;
+		refresh_token: string;
+		expires_in: number;
+	};
 
-  await supabaseAdmin
-    .from('integrations')
-    .update({
-      access_token: tokens.access_token,
-      refresh_token: tokens.refresh_token,
-      token_expires_at: new Date(Date.now() + tokens.expires_in * 1000).toISOString()
-    })
-    .eq('org_id', orgId)
-    .eq('provider', 'xero')
+	await supabaseAdmin
+		.from('integrations')
+		.update({
+			access_token: tokens.access_token,
+			refresh_token: tokens.refresh_token,
+			token_expires_at: new Date(Date.now() + tokens.expires_in * 1000).toISOString()
+		})
+		.eq('org_id', orgId)
+		.eq('provider', 'xero');
 
-  return { token: tokens.access_token, tenantId: data.tenant_id }
+	return { token: tokens.access_token, tenantId: data.tenant_id };
 }

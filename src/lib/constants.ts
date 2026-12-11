@@ -1,30 +1,38 @@
 // Shared domain constants used by forms and badges.
 
-export type VisitStatus = 'pending' | 'in_progress' | 'completed' | 'skipped' | 'cancelled'
+export type VisitStatus = 'pending' | 'in_progress' | 'completed' | 'skipped' | 'cancelled';
 
 /** Day names indexed Monday = 0 … Sunday = 6 (matches service_plans.preferred_day_of_week). */
-export const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as const
+export const WEEKDAYS = [
+	'Monday',
+	'Tuesday',
+	'Wednesday',
+	'Thursday',
+	'Friday',
+	'Saturday',
+	'Sunday'
+] as const;
 
 /** 'Mon' … 'Sun' */
-export const WEEKDAYS_SHORT = WEEKDAYS.map((d) => d.slice(0, 3))
+export const WEEKDAYS_SHORT = WEEKDAYS.map((d) => d.slice(0, 3));
 
-export const RECURRENCES = ['weekly', 'fortnightly', 'monthly'] as const
+export const RECURRENCES = ['weekly', 'fortnightly', 'monthly'] as const;
 
-export const AU_STATES = ['NSW', 'VIC', 'QLD', 'WA', 'SA', 'TAS', 'ACT', 'NT'] as const
+export const AU_STATES = ['NSW', 'VIC', 'QLD', 'WA', 'SA', 'TAS', 'ACT', 'NT'] as const;
 
-export const POOL_TYPES = ['concrete', 'fibreglass', 'vinyl'] as const
+export const POOL_TYPES = ['concrete', 'fibreglass', 'vinyl'] as const;
 
 /** Bookable plan times, 06:00 → 18:00 every 30 minutes ('HH:MM'). */
 export const PLAN_TIME_SLOTS = Array.from({ length: 25 }, (_, i) => {
-  const minutes = 6 * 60 + i * 30
-  return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${minutes % 60 === 0 ? '00' : '30'}`
-})
+	const minutes = 6 * 60 + i * 30;
+	return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${minutes % 60 === 0 ? '00' : '30'}`;
+});
 
 /** Tailwind classes for each visit status badge. */
 export const VISIT_STATUS_STYLES: Record<VisitStatus, string> = {
-  pending: 'bg-blue-50 text-blue-600 border-blue-200',
-  in_progress: 'bg-amber-50 text-amber-600 border-amber-200',
-  completed: 'bg-green-50 text-green-600 border-green-200',
-  skipped: 'bg-slate-100 text-slate-500 border-slate-200',
-  cancelled: 'bg-red-50 text-red-400 border-red-200'
-}
+	pending: 'bg-blue-50 text-blue-600 border-blue-200',
+	in_progress: 'bg-amber-50 text-amber-600 border-amber-200',
+	completed: 'bg-green-50 text-green-600 border-green-200',
+	skipped: 'bg-slate-100 text-slate-500 border-slate-200',
+	cancelled: 'bg-red-50 text-red-400 border-red-200'
+};

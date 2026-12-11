@@ -1,44 +1,44 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 
 @theme {
-  /* ClearWave brand colors */
-  --color-primary:       #0EA5E9; /* sky-500 */
-  --color-primary-dark:  #0284C7; /* sky-600 */
+	/* ClearWave brand colors */
+	--color-primary: #0ea5e9; /* sky-500 */
+	--color-primary-dark: #0284c7; /* sky-600 */
 
-  /* Surfaces */
-  --color-surface:       #F8FAFC; /* slate-50 */
-  --color-card:          #FFFFFF;
-  --color-border:        #E2E8F0; /* slate-200 */
+	/* Surfaces */
+	--color-surface: #f8fafc; /* slate-50 */
+	--color-card: #ffffff;
+	--color-border: #e2e8f0; /* slate-200 */
 
-  /* Text */
-  --color-text:          #0F172A; /* slate-900 */
-  --color-muted:         #64748B; /* slate-500 */
+	/* Text */
+	--color-text: #0f172a; /* slate-900 */
+	--color-muted: #64748b; /* slate-500 */
 
-  /* Status */
-  --color-success:       #22C55E; /* green-500 */
-  --color-warning:       #F59E0B; /* amber-500 */
-  --color-danger:        #EF4444; /* red-500 */
+	/* Status */
+	--color-success: #22c55e; /* green-500 */
+	--color-warning: #f59e0b; /* amber-500 */
+	--color-danger: #ef4444; /* red-500 */
 }
 
 /* Base styles */
 body {
-  @apply bg-surface text-text font-sans antialiased;
+	@apply bg-surface text-text font-sans antialiased;
 }
 /* Shared form + button styles */
 @layer components {
-  .form-label {
-    @apply block text-sm font-medium text-text mb-1;
-  }
-  .form-input {
-    @apply w-full px-3 py-2 rounded-lg border border-border bg-white text-text text-sm
+	.form-label {
+		@apply block text-sm font-medium text-text mb-1;
+	}
+	.form-input {
+		@apply w-full px-3 py-2 rounded-lg border border-border bg-white text-text text-sm
       focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent;
-  }
-  .btn-primary {
-    @apply py-2 px-4 rounded-lg bg-primary text-white text-sm font-medium
+	}
+	.btn-primary {
+		@apply py-2 px-4 rounded-lg bg-primary text-white text-sm font-medium
       hover:bg-primary-dark transition-colors disabled:opacity-50;
-  }
-  .btn-secondary {
-    @apply py-2 px-4 rounded-lg border border-border text-text text-sm font-medium
+	}
+	.btn-secondary {
+		@apply py-2 px-4 rounded-lg border border-border text-text text-sm font-medium
       hover:bg-surface transition-colors;
-  }
+	}
 }

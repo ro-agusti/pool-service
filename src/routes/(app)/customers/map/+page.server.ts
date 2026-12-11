@@ -100,7 +100,6 @@ export const actions: Actions = {
 		});
 	},
 
-
 	applyAutoAssign: async ({ request, locals }) => {
 		const form = await request.formData();
 		const assignments = JSON.parse(form.get('assignments') as string) as {

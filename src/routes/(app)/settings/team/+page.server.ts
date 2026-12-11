@@ -42,7 +42,6 @@ export const actions: Actions = {
 			return fail(400, { error: 'Name, email and password are required' });
 		if (password.length < 6) return fail(400, { error: 'Password must be at least 6 characters' });
 
-
 		const { data: authUser, error: authError } = await admin.auth.admin.createUser({
 			email,
 			password,
