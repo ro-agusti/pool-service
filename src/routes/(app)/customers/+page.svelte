@@ -4,6 +4,7 @@
 	import { enhance } from '$app/forms';
 	import type { PageData } from './$types';
 	import { page } from '$app/state';
+	import { toggled } from '$lib/utils/sets';
 
 	let { data, form }: { data: PageData; form: any } = $props();
 	let search = $state(data.search);
@@ -21,10 +22,7 @@
 	});
 
 	function toggleContact(id: string) {
-		const next = new Set(selectedIds);
-		if (next.has(id)) next.delete(id);
-		else next.add(id);
-		selectedIds = next;
+		selectedIds = toggled(selectedIds, id);
 	}
 
 	function selectAll() {

@@ -138,14 +138,6 @@ export const actions: Actions = {
 			.eq('org_id', locals.user!.org_id)
 			.maybeSingle();
 
-		const { data: visit } = await admin
-			.from('visits')
-			.select(
-				`id, scheduled_date, org_id, properties(id, address, suburb, state, postcode, customers(id, name, email, phone))`
-			)
-			.eq('id', params.id)
-			.single();
-
 		const { data: checklist } = await admin
 			.from('visit_checklists')
 			.select('tasks_completed, chemicals_added')

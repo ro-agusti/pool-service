@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
 	import { onMount } from 'svelte';
 	import type { PageData } from './$types';
 	import { page } from '$app/state';
@@ -53,9 +52,7 @@
 
 	function formatDate(dateStr: string): string {
 		if (dateStr === today) return 'Today';
-		const tomorrow = new Date();
-		tomorrow.setDate(tomorrow.getDate() + 1);
-		if (dateStr === tomorrow.toISOString().split('T')[0]) return 'Tomorrow';
+		if (dateStr === addDays(today, 1)) return 'Tomorrow';
 		return new Date(dateStr + 'T00:00:00').toLocaleDateString('en-AU', {
 			weekday: 'short',
 			day: 'numeric',

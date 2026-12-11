@@ -4,6 +4,7 @@
 	import { PUBLIC_SUPABASE_URL, PUBLIC_SUPABASE_ANON_KEY } from '$env/static/public';
 	import { onMount } from 'svelte';
 	import type { PageData } from './$types';
+	import { toggled } from '$lib/utils/sets';
 
 	let { data }: { data: PageData } = $props();
 	let {
@@ -71,13 +72,7 @@
 	});
 
 	function toggleTask(id: string) {
-		const s = new Set(tasksChecked);
-		if (s.has(id)) {
-			s.delete(id);
-		} else {
-			s.add(id);
-		}
-		tasksChecked = s;
+		tasksChecked = toggled(tasksChecked, id);
 	}
 
 	function addCustomChemical() {
@@ -330,14 +325,9 @@
 	}
 
 	function toggleApplied(name: string) {
-		const s = new Set(appliedRecs);
-		if (s.has(name)) {
-			s.delete(name);
-		} else {
-			s.add(name);
-			applyRecToChemical(name); // ← auto-fill chemical on check
-		}
-		appliedRecs = s;
+		const checking = !appliedRecs.has(name);
+		appliedRecs = toggled(appliedRecs, name);
+		if (checking) applyRecToChemical(name); // ← auto-fill chemical on check
 	}
 
 	// Keyword map: water param → keywords to match in products catalog

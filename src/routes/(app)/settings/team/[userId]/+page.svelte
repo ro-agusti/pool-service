@@ -3,7 +3,6 @@
 	import { enhance } from '$app/forms';
 	import type { PageData } from './$types';
 	import { PUBLIC_GOOGLE_MAPS_KEY } from '$env/static/public';
-	import { onMount } from 'svelte';
 	import { WEEKDAYS_SHORT } from '$lib/constants';
 
 	let addressInput: HTMLInputElement;

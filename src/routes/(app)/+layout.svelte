@@ -105,6 +105,7 @@
 					class="flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-xl transition-colors
             {isActive(item.href) ? 'text-primary' : 'text-muted'}"
 				>
+					<!-- eslint-disable-next-line svelte/no-at-html-tags -- static SVG markup defined in this file -->
 					{@html item.icon}
 					<span class="text-xs font-medium">{item.label}</span>
 				</a>

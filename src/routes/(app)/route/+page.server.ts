@@ -9,8 +9,6 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const today = todayISO();
 	const selectedDate = url.searchParams.get('date') ?? today;
 
-	const isAdmin = locals.user!.role === 'admin';
-
 	const weekDays = weekOf(selectedDate);
 
 	const weekQuery = locals.supabase
@@ -71,24 +69,19 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const { data: backlogRaw } = await backlogQuery.eq('technician_id', locals.user!.id);
 	const backlog = (backlogRaw ?? []).filter((v) => v.properties?.lat && v.properties?.lng);
 
-	// Route is per-technician — admins see all visits but no optimized route
-	let route = null;
-	let routeVisits: any[] = [];
-
-	// Siempre buscar ruta del usuario logueado (admin o técnico)
-	const { data: routeData } = await admin
+	// Every user (admin or technician) sees their own optimized route for the day
+	const { data: route } = await admin
 		.from('routes')
 		.select('id, status, optimized_at, date, origin_lat, origin_lng')
 		.eq('date', selectedDate)
 		.eq('technician_id', locals.user!.id)
 		.maybeSingle();
-	route = routeData ?? null;
 
-	if (route) {
-		const { data: rv } = await admin
-			.from('route_visits')
-			.select(
-				`
+	const { data: routeVisits } = route
+		? await admin
+				.from('route_visits')
+				.select(
+					`
       id, position, estimated_arrival, estimated_travel_mins, estimated_distance_meters, visit_id,
       visits (
         id, status, scheduled_time,
@@ -98,17 +91,16 @@ export const load: PageServerLoad = async ({ locals, url }) => {
         )
       )
     `
-			)
-			.eq('route_id', route.id)
-			.order('position');
-		routeVisits = rv ?? [];
-	}
+				)
+				.eq('route_id', route.id)
+				.order('position')
+		: { data: [] };
 
 	return {
 		visits,
 		backlog,
 		route,
-		routeVisits,
+		routeVisits: routeVisits ?? [],
 		selectedDate,
 		today,
 		weekDates,

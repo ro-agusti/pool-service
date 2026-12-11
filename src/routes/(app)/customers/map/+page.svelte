@@ -5,6 +5,7 @@
 	import type { PageData } from './$types';
 	import { WEEKDAYS_SHORT } from '$lib/constants';
 	import { kmBetween } from '$lib/utils/geo';
+	import { toggled } from '$lib/utils/sets';
 
 	let { data }: { data: PageData } = $props();
 	let { properties, technicians, googleMapsKey } = $derived(data);
@@ -112,9 +113,7 @@
 	}
 
 	$effect(() => {
-		const _ = showingPreview;
-		const __ = assignments.length;
-		const ___ = selectedAssignments.size;
+		// updateMarkers → getMarkerColor reads showingPreview / assignments / selectedAssignments
 		if (map) updateMarkers();
 	});
 
@@ -207,10 +206,7 @@
 	}
 
 	function toggleAssignment(propertyId: string) {
-		const next = new Set(selectedAssignments);
-		if (next.has(propertyId)) next.delete(propertyId);
-		else next.add(propertyId);
-		selectedAssignments = next;
+		selectedAssignments = toggled(selectedAssignments, propertyId);
 	}
 
 	// Summary: load per tech in the preview

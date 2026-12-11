@@ -81,6 +81,7 @@
 						class="bg-card border border-border rounded-2xl p-5 hover:bg-surface transition-colors flex flex-col gap-3"
 					>
 						<div class="w-10 h-10 rounded-xl border flex items-center justify-center {item.color}">
+							<!-- eslint-disable-next-line svelte/no-at-html-tags -- static SVG markup defined in this file -->
 							{@html item.icon}
 						</div>
 						<div>

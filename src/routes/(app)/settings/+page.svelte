@@ -1,8 +1,3 @@
-<script lang="ts">
-	import type { PageData } from './$types';
-	let { data }: { data: PageData } = $props();
-</script>
-
 <div>
 	<h1 class="text-xl font-semibold text-text mb-6">Settings</h1>
 

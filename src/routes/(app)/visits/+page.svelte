@@ -390,7 +390,7 @@
 							</span>
 							{#if info}
 								<div class="flex gap-0.5 flex-wrap justify-center">
-									{#each Array(Math.min(info.total, 4)) as _, j}
+									{#each { length: Math.min(info.total, 4) }, j (j)}
 										<span
 											class="w-1.5 h-1.5 rounded-full {j < info.completed
 												? 'bg-green-500'

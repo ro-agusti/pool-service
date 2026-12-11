@@ -11,8 +11,6 @@
 	let mapEl: HTMLDivElement;
 	let selectedVisitId = $state<string | null>(null);
 
-	const selectedVisit = $derived(nearbyVisits.find((v: any) => v.id === selectedVisitId) ?? null);
-
 	function formatDate(dateStr: string): string {
 		if (dateStr === today) return 'Today';
 		const [y, m, d] = dateStr.split('-').map(Number);
@@ -112,7 +110,7 @@
           <p style="font-weight:600;margin:0 0 2px;font-size:13px">${v.properties.customers?.name ?? ''}</p>
           <p style="color:#64748b;font-size:11px;margin:0 0 4px">${v.properties.address}</p>
           <p style="color:#0EA5E9;font-size:11px;margin:0 0 8px">${formatDateFull(v.scheduled_date)}${v.distanceKm ? ' · ' + v.distanceKm + ' km' : ''}</p>
-          <button onclick="window.moveVisit('${v.id}','${v.scheduled_date}')"
+          <button onclick="window.moveVisit('${v.id}')"
             style="width:100%;padding:6px;background:#0EA5E9;color:white;border:none;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer">
             ✦ Add to today
           </button>
@@ -131,7 +129,7 @@
 		if (todayVisits.length > 0 || nearbyVisits.length > 0) map.fitBounds(bounds);
 
 		// Global handler para el botón dentro del InfoWindow
-		(window as any).moveVisit = (visitId: string, fromDate: string) => {
+		(window as any).moveVisit = (visitId: string) => {
 			selectedVisitId = visitId;
 			// Submit the hidden form
 			const form = document.getElementById(`move-form-${visitId}`) as HTMLFormElement;

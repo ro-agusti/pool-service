@@ -1,7 +1,6 @@
 import type { PageServerLoad, Actions } from './$types';
 import { PUBLIC_GOOGLE_MAPS_KEY } from '$env/static/public';
 import { fail, redirect } from '@sveltejs/kit';
-import { supabaseAdmin as admin } from '$lib/server/supabase-admin';
 import { updateVisit } from '$lib/server/visits';
 import { todayISO, addDays } from '$lib/utils/dates';
 import { kmBetween } from '$lib/utils/geo';
