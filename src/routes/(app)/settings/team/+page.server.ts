@@ -3,6 +3,7 @@ import { fail } from '@sveltejs/kit';
 import { createClient } from '@supabase/supabase-js';
 import { PUBLIC_SUPABASE_URL } from '$env/static/public';
 import { SUPABASE_SERVICE_ROLE_KEY } from '$env/static/private';
+import { belongsToOrg } from '$lib/server/guards';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
@@ -78,9 +79,14 @@ export const actions: Actions = {
 
 		if (userId === locals.user!.id) return fail(400, { error: "You can't delete yourself" });
 
+		// Must check org membership BEFORE touching auth: deleteUser works on any user id.
+		if (!(await belongsToOrg('users', userId, locals.user!.org_id))) {
+			return fail(404, { error: 'Team member not found' });
+		}
+
 		const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 		await admin.auth.admin.deleteUser(userId);
-		await admin.from('users').delete().eq('id', userId);
+		await admin.from('users').delete().eq('id', userId).eq('org_id', locals.user!.org_id);
 
 		return { success: true };
 	}

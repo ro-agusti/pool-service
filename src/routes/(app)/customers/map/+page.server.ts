@@ -3,7 +3,8 @@ import type { PageServerLoad, Actions } from './$types';
 import { createClient } from '@supabase/supabase-js';
 import { PUBLIC_SUPABASE_URL, PUBLIC_GOOGLE_MAPS_KEY } from '$env/static/public';
 import { SUPABASE_SERVICE_ROLE_KEY } from '$env/static/private';
-import { redirect } from '@sveltejs/kit';
+import { fail, redirect } from '@sveltejs/kit';
+import { allBelongToOrg, belongsToOrg } from '$lib/server/guards';
 
 // ─── Haversine distance in km ─────────────────────────────────────────────────
 function haversine(lat1: number, lng1: number, lat2: number, lng2: number): number {
@@ -155,11 +156,20 @@ export const actions: Actions = {
 		const form = await request.formData();
 		const planId = form.get('planId') as string;
 		const technicianId = form.get('technicianId') as string;
-		const propertyId = form.get('propertyId') as string;
+
+		const orgId = locals.user!.org_id;
+		if (!(await belongsToOrg('users', technicianId, orgId))) {
+			return fail(400, { error: 'Invalid technician' });
+		}
 
 		const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
-		const { data: plan } = await admin.from('service_plans').select('*').eq('id', planId).single();
-		if (!plan) return;
+		const { data: plan } = await admin
+			.from('service_plans')
+			.select('*')
+			.eq('id', planId)
+			.eq('org_id', orgId)
+			.single();
+		if (!plan) return fail(404, { error: 'Plan not found' });
 
 		await admin.from('service_plans').update({ technician_id: technicianId }).eq('id', planId);
 
@@ -174,8 +184,8 @@ export const actions: Actions = {
 		const generateFrom = plan.start_date > todayStr ? plan.start_date : todayStr;
 		await generateVisits(
 			planId,
-			propertyId,
-			locals.user!.org_id,
+			plan.property_id,
+			orgId,
 			technicianId,
 			plan.recurrence,
 			plan.preferred_day_of_week,
@@ -214,6 +224,12 @@ export const actions: Actions = {
 			technicianId: string;
 		}[];
 
+		const orgId = locals.user!.org_id;
+		const techIds = assignments.map((a) => a.technicianId);
+		if (assignments.length && !(await allBelongToOrg('users', techIds, orgId))) {
+			return fail(400, { error: 'Invalid technician' });
+		}
+
 		const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 		const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' });
 
@@ -222,6 +238,7 @@ export const actions: Actions = {
 				.from('service_plans')
 				.select('*')
 				.eq('id', rec.planId)
+				.eq('org_id', orgId)
 				.single();
 			if (!plan) continue;
 
@@ -239,8 +256,8 @@ export const actions: Actions = {
 			const generateFrom = plan.start_date > todayStr ? plan.start_date : todayStr;
 			await generateVisits(
 				rec.planId,
-				rec.propertyId,
-				locals.user!.org_id,
+				plan.property_id,
+				orgId,
 				rec.technicianId,
 				plan.recurrence,
 				plan.preferred_day_of_week,

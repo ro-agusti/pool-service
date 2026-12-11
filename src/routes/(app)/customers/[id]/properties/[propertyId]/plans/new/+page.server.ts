@@ -3,6 +3,7 @@ import { redirect, fail } from '@sveltejs/kit'
 import { createClient } from '@supabase/supabase-js'
 import { PUBLIC_SUPABASE_URL } from '$env/static/public'
 import { SUPABASE_SERVICE_ROLE_KEY } from '$env/static/private'
+import { belongsToOrg } from '$lib/server/guards'
 import type { Actions, PageServerLoad } from './$types'
 
 // Haversine distance in km between two lat/lng points
@@ -61,18 +62,18 @@ export const actions: Actions = {
       chlorinator: form.get('chlorinator') as string || null,
     }
 
-    const { data: property } = await locals.supabase
-      .from('properties')
-      .select('org_id')
-      .eq('id', params.propertyId)
-      .single()
+    // params.propertyId is verified to belong to the user's org in hooks.server.ts
+    const orgId = locals.user!.org_id
+    if (!(await belongsToOrg('users', technician_id, orgId))) {
+      return fail(400, { error: 'Invalid technician' })
+    }
 
     const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
 
     const { data: plan, error } = await admin
       .from('service_plans')
       .insert({
-        org_id: property?.org_id,
+        org_id: orgId,
         property_id: params.propertyId,
         technician_id,
         recurrence,
@@ -89,7 +90,7 @@ export const actions: Actions = {
     if (error) return fail(400, { error: error.message })
 
     await generateVisits(
-      plan.id, params.propertyId, property?.org_id,
+      plan.id, params.propertyId, orgId,
       technician_id, recurrence, preferred_day_of_week,
       preferred_time, start_date, admin
     )

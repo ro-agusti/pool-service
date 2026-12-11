@@ -2,7 +2,7 @@ import type { PageServerLoad, Actions } from './$types'
 import { createClient } from '@supabase/supabase-js'
 import { PUBLIC_SUPABASE_URL, PUBLIC_GOOGLE_MAPS_KEY } from '$env/static/public'
 import { SUPABASE_SERVICE_ROLE_KEY } from '$env/static/private'
-import { redirect } from '@sveltejs/kit'
+import { fail, redirect } from '@sveltejs/kit'
 
 function addDaysToStr(dateStr: string, days: number): string {
   const [y, m, d] = dateStr.split('-').map(Number)
@@ -101,7 +101,13 @@ export const actions: Actions = {
 
     const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
 
-    await admin.from('visits').update({ scheduled_date: toDate }).eq('id', visitId)
+    const { data: updated } = await admin
+      .from('visits')
+      .update({ scheduled_date: toDate })
+      .eq('id', visitId)
+      .eq('org_id', locals.user!.org_id)
+      .select('id')
+    if (!updated?.length) return fail(404, { error: 'Visit not found' })
 
     await admin.from('visit_logs').insert({
       visit_id: visitId,

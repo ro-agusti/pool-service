@@ -2,7 +2,8 @@ import type { PageServerLoad, Actions } from './$types';
 import { createClient } from '@supabase/supabase-js';
 import { PUBLIC_SUPABASE_URL } from '$env/static/public';
 import { SUPABASE_SERVICE_ROLE_KEY } from '$env/static/private';
-import { redirect } from '@sveltejs/kit';
+import { fail, redirect } from '@sveltejs/kit';
+import { belongsToOrg } from '$lib/server/guards';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	const dateParam = url.searchParams.get('date');
@@ -223,7 +224,14 @@ export const actions: Actions = {
 		const fromRoute = form.get('fromRoute') === 'true';
 		const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 
-		await admin.from('visits').update({ status: 'in_progress' }).eq('id', visitId);
+		const { data: updated } = await admin
+			.from('visits')
+			.update({ status: 'in_progress' })
+			.eq('id', visitId)
+			.eq('org_id', locals.user!.org_id)
+			.select('id');
+		if (!updated?.length) return fail(404, { error: 'Visit not found' });
+
 		await admin.from('visit_logs').insert({
 			visit_id: visitId,
 			org_id: locals.user!.org_id,
@@ -235,32 +243,38 @@ export const actions: Actions = {
 		throw redirect(303, `/visits/${visitId}${fromRoute ? '?from=route' : ''}`);
 	},
 
-  rescheduleVisit: async ({ request, locals }) => {
-  const form = await request.formData()
-  const visitId      = form.get('visitId') as string
-  const newDate      = form.get('newDate') as string
-  const newTechId    = form.get('newTechId') as string
-  const oldDate      = form.get('oldDate') as string
-  const oldTechId    = form.get('oldTechId') as string
+	rescheduleVisit: async ({ request, locals }) => {
+		const form = await request.formData();
+		const visitId = form.get('visitId') as string;
+		const newDate = form.get('newDate') as string;
+		const newTechId = form.get('newTechId') as string;
+		const oldDate = form.get('oldDate') as string;
+		const oldTechId = form.get('oldTechId') as string;
 
-  const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
+		if (!(await belongsToOrg('users', newTechId, locals.user!.org_id)))
+			return fail(400, { error: 'Invalid technician' });
 
-  await admin.from('visits').update({
-    scheduled_date: newDate,
-    technician_id: newTechId
-  }).eq('id', visitId)
+		const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 
-  await admin.from('visit_logs').insert({
-    visit_id: visitId,
-    org_id: locals.user!.org_id,
-    changed_by: locals.user!.id,
-    old_date: oldDate,
-    new_date: newDate,
-    old_status: 'pending',
-    new_status: 'pending',
-    reason: `Rescheduled${newTechId !== oldTechId ? ' + technician changed' : ''}`
-  })
-},
+		const { data: updated } = await admin
+			.from('visits')
+			.update({ scheduled_date: newDate, technician_id: newTechId })
+			.eq('id', visitId)
+			.eq('org_id', locals.user!.org_id)
+			.select('id');
+		if (!updated?.length) return fail(404, { error: 'Visit not found' });
+
+		await admin.from('visit_logs').insert({
+			visit_id: visitId,
+			org_id: locals.user!.org_id,
+			changed_by: locals.user!.id,
+			old_date: oldDate,
+			new_date: newDate,
+			old_status: 'pending',
+			new_status: 'pending',
+			reason: `Rescheduled${newTechId !== oldTechId ? ' + technician changed' : ''}`
+		});
+	},
 
 	skipVisit: async ({ request, locals }) => {
 		const form = await request.formData();
@@ -269,10 +283,14 @@ export const actions: Actions = {
 		const skipReason = form.get('skipReason') as string;
 		const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 
-		await admin
+		const { data: updated } = await admin
 			.from('visits')
 			.update({ status: 'skipped', skip_reason: skipReason })
-			.eq('id', visitId);
+			.eq('id', visitId)
+			.eq('org_id', locals.user!.org_id)
+			.select('id');
+		if (!updated?.length) return fail(404, { error: 'Visit not found' });
+
 		await admin.from('visit_logs').insert({
 			visit_id: visitId,
 			org_id: locals.user!.org_id,
@@ -288,7 +306,14 @@ export const actions: Actions = {
 		const visitId = form.get('visitId') as string;
 		const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 
-		await admin.from('visits').update({ status: 'cancelled' }).eq('id', visitId);
+		const { data: updated } = await admin
+			.from('visits')
+			.update({ status: 'cancelled' })
+			.eq('id', visitId)
+			.eq('org_id', locals.user!.org_id)
+			.select('id');
+		if (!updated?.length) return fail(404, { error: 'Visit not found' });
+
 		await admin.from('visit_logs').insert({
 			visit_id: visitId,
 			org_id: locals.user!.org_id,
@@ -305,10 +330,13 @@ export const actions: Actions = {
 		const oldDate = form.get('oldDate') as string;
 		const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 
-		await admin
+		const { data: updated } = await admin
 			.from('visits')
 			.update({ scheduled_date: targetDate, status: 'pending' })
-			.eq('id', visitId);
+			.eq('id', visitId)
+			.eq('org_id', locals.user!.org_id)
+			.select('id');
+		if (!updated?.length) return fail(404, { error: 'Visit not found' });
 
 		await admin.from('visit_logs').insert({
 			visit_id: visitId,

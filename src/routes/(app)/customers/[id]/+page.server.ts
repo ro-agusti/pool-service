@@ -84,15 +84,20 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 }
 
 export const actions: Actions = {
-  deleteProperty: async ({ request }) => {
+  deleteProperty: async ({ request, params, locals }) => {
     const form = await request.formData()
     const propertyId = form.get('propertyId') as string
     const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
-    await admin.from('properties').delete().eq('id', propertyId)
+    await admin
+      .from('properties')
+      .delete()
+      .eq('id', propertyId)
+      .eq('customer_id', params.id)
+      .eq('org_id', locals.user!.org_id)
   },
-  deleteCustomer: async ({ params }) => {
+  deleteCustomer: async ({ params, locals }) => {
     const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
-    await admin.from('customers').delete().eq('id', params.id)
+    await admin.from('customers').delete().eq('id', params.id).eq('org_id', locals.user!.org_id)
     throw redirect(303, '/customers')
   }
 }

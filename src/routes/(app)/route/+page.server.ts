@@ -169,6 +169,7 @@ export const actions: Actions = {
 		const { data: visits } = await admin
 			.from('visits')
 			.select('id, properties(address, suburb, lat, lng)')
+			.eq('org_id', locals.user!.org_id)
 			.in('id', visitIds);
 
 		const validVisits = (visits ?? []).filter((v: any) => v.properties?.lat && v.properties?.lng);

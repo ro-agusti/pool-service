@@ -34,7 +34,7 @@ export const actions: Actions = {
     return { success: true }
   },
 
-  update: async ({ request }) => {
+  update: async ({ request, locals }) => {
     const form = await request.formData()
     const id          = form.get('id') as string
     const name        = form.get('name') as string
@@ -46,12 +46,13 @@ export const actions: Actions = {
     const { error } = await admin.from('products')
       .update({ name, unit, unit_price, is_chemical })
       .eq('id', id)
+      .eq('org_id', locals.user!.org_id)
 
     if (error) return fail(400, { error: error.message })
     return { success: true }
   },
 
-  reorder: async ({ request }) => {
+  reorder: async ({ request, locals }) => {
     const form      = await request.formData()
     const id        = form.get('id') as string
     const direction = form.get('direction') as 'up' | 'down'
@@ -67,17 +68,19 @@ export const actions: Actions = {
 
     const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
     await Promise.all(
-      allIds.map((pid, i) => admin.from('products').update({ sort_order: i + 1 }).eq('id', pid))
+      allIds.map((pid, i) =>
+        admin.from('products').update({ sort_order: i + 1 }).eq('id', pid).eq('org_id', locals.user!.org_id)
+      )
     )
     return { success: true }
   },
 
-  delete: async ({ request }) => {
+  delete: async ({ request, locals }) => {
     const form = await request.formData()
     const id   = form.get('id') as string
 
     const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
-    await admin.from('products').delete().eq('id', id)
+    await admin.from('products').delete().eq('id', id).eq('org_id', locals.user!.org_id)
     return { success: true }
   }
 }

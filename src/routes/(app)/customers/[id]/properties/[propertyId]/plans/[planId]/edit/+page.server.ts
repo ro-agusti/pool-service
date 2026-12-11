@@ -3,6 +3,7 @@ import { redirect, fail, error } from '@sveltejs/kit'
 import { createClient } from '@supabase/supabase-js'
 import { PUBLIC_SUPABASE_URL } from '$env/static/public'
 import { SUPABASE_SERVICE_ROLE_KEY } from '$env/static/private'
+import { belongsToOrg } from '$lib/server/guards'
 import type { Actions, PageServerLoad } from './$types'
 
 function haversine(lat1: number, lng1: number, lat2: number, lng2: number): number {
@@ -54,7 +55,9 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 }
 
 export const actions: Actions = {
-  update: async ({ request, params }) => {
+  // params.planId / params.propertyId are verified to belong to the user's org in hooks.server.ts
+  update: async ({ request, params, locals }) => {
+    const orgId = locals.user!.org_id
     const form = await request.formData()
     const recurrence            = form.get('recurrence') as string
     const preferred_day_of_week = Number(form.get('preferred_day_of_week'))
@@ -68,12 +71,17 @@ export const actions: Actions = {
       chlorinator: form.get('chlorinator') as string || null,
     }
 
+    if (!(await belongsToOrg('users', technician_id, orgId))) {
+      return fail(400, { error: 'Invalid technician' })
+    }
+
     const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
 
     const { error: err } = await admin
       .from('service_plans')
       .update({ recurrence, preferred_day_of_week, preferred_time, active, notes, pool_equipment, technician_id })
       .eq('id', params.planId)
+      .eq('org_id', orgId)
 
     if (err) return fail(400, { error: err.message })
 
@@ -87,12 +95,6 @@ export const actions: Actions = {
       .gte('scheduled_date', todayStr)
 
     if (active) {
-      const { data: property } = await admin
-        .from('properties')
-        .select('org_id')
-        .eq('id', params.propertyId)
-        .single()
-
       const { data: currentPlan } = await admin
         .from('service_plans')
         .select('technician_id, start_date')
@@ -104,7 +106,7 @@ export const actions: Actions = {
         : todayStr
 
       await generateVisits(
-        params.planId, params.propertyId, property?.org_id,
+        params.planId, params.propertyId, orgId,
         currentPlan?.technician_id, recurrence, preferred_day_of_week,
         preferred_time, generateFrom, admin
       )
@@ -113,7 +115,7 @@ export const actions: Actions = {
     throw redirect(303, `/customers/${params.id}/properties/${params.propertyId}`)
   },
 
-  delete: async ({ params }) => {
+  delete: async ({ params, locals }) => {
     const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
     const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' })
 
@@ -124,7 +126,7 @@ export const actions: Actions = {
       .eq('status', 'pending')
       .gte('scheduled_date', todayStr)
 
-    await admin.from('service_plans').delete().eq('id', params.planId)
+    await admin.from('service_plans').delete().eq('id', params.planId).eq('org_id', locals.user!.org_id)
 
     throw redirect(303, `/customers/${params.id}/properties/${params.propertyId}`)
   }

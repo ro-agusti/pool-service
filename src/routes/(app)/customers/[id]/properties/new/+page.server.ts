@@ -42,19 +42,13 @@ export const actions: Actions = {
     const fullAddress = `${address}, ${suburb} ${state} ${postcode}, Australia`
     const coords = await geocodeAddress(fullAddress)
 
-    // Get org_id from customer
-    const { data: customer } = await locals.supabase
-      .from('customers')
-      .select('org_id')
-      .eq('id', params.id)
-      .single()
-
+    // params.id (customer) is verified to belong to the user's org in hooks.server.ts
     const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
 
-    const { data: property, error } = await admin
+    const { error } = await admin
       .from('properties')
       .insert({
-        org_id: customer?.org_id,
+        org_id: locals.user!.org_id,
         customer_id: params.id,
         address,
         suburb,
