@@ -266,7 +266,7 @@ export const actions: Actions = {
 			}
 		};
 
-		const xeroPost = async (url: string, body: any, method = 'PUT') => {
+		const xeroPost = async (url: string, body: unknown, method = 'PUT') => {
 			const res = await fetch(url, {
 				method,
 				headers: {

@@ -5,6 +5,7 @@
 	import { onMount } from 'svelte';
 	import type { PageData } from './$types';
 	import { toggled } from '$lib/utils/sets';
+	import type { WaterParamKey } from '$lib/database';
 
 	let { data }: { data: PageData } = $props();
 	let {
@@ -44,10 +45,10 @@
 			tasksChecked = new Set(checklist.tasks_completed);
 		}
 
-		const savedChemicals: any[] = checklist?.chemicals_added ?? [];
-		const savedMap = new Map(savedChemicals.map((c: any) => [c.product_id, c]));
+		const savedChemicals = checklist?.chemicals_added ?? [];
+		const savedMap = new Map(savedChemicals.map((c) => [c.product_id, c]));
 
-		chemLines = chemicalProducts.map((p: any) => {
+		chemLines = chemicalProducts.map((p) => {
 			const saved = savedMap.get(p.id);
 			return {
 				product_id: p.id,
@@ -58,10 +59,10 @@
 			};
 		});
 
-		const customs = savedChemicals.filter((c: any) => !c.product_id);
+		const customs = savedChemicals.filter((c) => !c.product_id);
 		chemLines = [
 			...chemLines,
-			...customs.map((c: any) => ({
+			...customs.map((c) => ({
 				product_id: '',
 				name: c.name,
 				unit: c.unit,
@@ -83,9 +84,7 @@
 	}
 
 	let servicesTotal = $derived(
-		services
-			.filter((s: any) => tasksChecked.has(s.id))
-			.reduce((sum: number, s: any) => sum + s.unit_price, 0)
+		services.filter((s) => tasksChecked.has(s.id)).reduce((sum, s) => sum + s.unit_price, 0)
 	);
 	let chemicalsTotal = $derived(
 		chemLines.reduce((sum, c) => {
@@ -157,7 +156,7 @@
 			unit: 'ppm',
 			placeholder: '300'
 		}
-	];
+	] satisfies ({ name: WaterParamKey } & Record<string, unknown>)[];
 
 	let values = $state<Record<string, string>>({
 		ph: String(checklist?.ph ?? ''),
@@ -195,7 +194,7 @@
 	}
 
 	let historyPoints = $derived(
-		(visitHistory ?? []).map((v: any) => ({
+		(visitHistory ?? []).map((v) => ({
 			date: v.scheduled_date,
 			cl: v.visit_checklists?.[0] ?? null
 		}))
@@ -206,7 +205,7 @@
 		historyPoints.length < 2
 			? ([] as TrendAlert[])
 			: waterParams.reduce((alerts: TrendAlert[], p) => {
-					const statuses = historyPoints.map((tp: any) =>
+					const statuses = historyPoints.map((tp) =>
 						getHistoryStatus(tp.cl?.[p.name] ?? null, p.min, p.max)
 					);
 					const last = statuses[statuses.length - 1];
@@ -566,7 +565,7 @@
 								</thead>
 								<tbody class="divide-y divide-border">
 									{#each waterParams as param (param.name)}
-										{@const hasAny = historyPoints.some((tp: any) => tp.cl?.[param.name] != null)}
+										{@const hasAny = historyPoints.some((tp) => tp.cl?.[param.name] != null)}
 										{#if hasAny}
 											<tr>
 												<td class="py-2 text-xs text-muted pr-4 whitespace-nowrap">{param.label}</td

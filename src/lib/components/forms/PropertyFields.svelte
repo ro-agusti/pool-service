@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { PUBLIC_GOOGLE_MAPS_KEY } from '$env/static/public';
 	import { AU_STATES, POOL_TYPES } from '$lib/constants';
 	import { capitalize } from '$lib/utils/format';
+	import { loadGoogleMaps } from '$lib/google-maps';
 
 	type PropertyValues = {
 		address?: string | null;
@@ -33,23 +33,12 @@
 	};
 
 	onMount(() => {
-		const w = window as any;
-		if (w.google?.maps?.places) {
-			initAutocomplete();
-			return;
-		}
-		w.initGooglePlaces = initAutocomplete;
-
-		const script = document.createElement('script');
-		script.src = `https://maps.googleapis.com/maps/api/js?key=${PUBLIC_GOOGLE_MAPS_KEY}&libraries=places&callback=initGooglePlaces`;
-		script.async = true;
-		script.defer = true;
-		document.head.appendChild(script);
+		loadGoogleMaps().then(initAutocomplete);
 	});
 
 	/** Google Places autocomplete: fills street, suburb, state and postcode from the selected place. */
 	function initAutocomplete() {
-		const autocomplete = new (window as any).google.maps.places.Autocomplete(addressInput, {
+		const autocomplete = new google.maps.places.Autocomplete(addressInput, {
 			componentRestrictions: { country: 'au' },
 			fields: ['address_components'],
 			types: ['address']

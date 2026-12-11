@@ -4,11 +4,12 @@
 	import { addDays } from '$lib/utils/dates';
 	import StatusBadge from '$lib/components/StatusBadge.svelte';
 	import { WEEKDAYS_SHORT } from '$lib/constants';
+	import { circleIcon, escapeHtml, latLng, loadGoogleMaps } from '$lib/google-maps';
 
 	let { data }: { data: PageData } = $props();
-	let { visits, technicians, selectedDate, today, weekDates, googleMapsKey } = $derived(data);
+	let { visits, technicians, selectedDate, today, weekDates } = $derived(data);
 
-	let map: any = null;
+	let map: google.maps.Map | null = null;
 	let mapEl: HTMLDivElement;
 
 	// Assign a color to each technician
@@ -24,9 +25,7 @@
 	];
 
 	let techColorMap = $derived(
-		Object.fromEntries(
-			technicians.map((t: any, i: number) => [t.id, techColors[i % techColors.length]])
-		)
+		Object.fromEntries(technicians.map((t, i) => [t.id, techColors[i % techColors.length]]))
 	);
 
 	function formatDate(dateStr: string): string {
@@ -45,18 +44,13 @@
 	}
 
 	onMount(() => {
-		const script = document.createElement('script');
-		script.src = `https://maps.googleapis.com/maps/api/js?key=${googleMapsKey}&callback=initOverviewMap`;
-		script.async = true;
-		script.defer = true;
-		(window as any).initOverviewMap = initMap;
-		document.head.appendChild(script);
+		loadGoogleMaps().then(initMap);
 	});
 
 	function initMap() {
 		if (!mapEl) return;
 
-		map = new (window as any).google.maps.Map(mapEl, {
+		map = new google.maps.Map(mapEl, {
 			zoom: 11,
 			center: { lat: -26.65, lng: 153.09 },
 			mapTypeControl: false,
@@ -68,31 +62,25 @@
 			]
 		});
 
-		const bounds = new (window as any).google.maps.LatLngBounds();
+		const bounds = new google.maps.LatLngBounds();
 
-		visits.forEach((v: any) => {
-			const pos = { lat: v.properties.lat, lng: v.properties.lng };
+		visits.forEach((v) => {
+			const pos = latLng(v.properties);
+			if (!pos) return;
 			const color = techColorMap[v.technician_id] ?? '#94A3B8';
 
-			const marker = new (window as any).google.maps.Marker({
+			const marker = new google.maps.Marker({
 				position: pos,
 				map,
-				icon: {
-					path: (window as any).google.maps.SymbolPath.CIRCLE,
-					scale: 16,
-					fillColor: color,
-					fillOpacity: 1,
-					strokeColor: 'white',
-					strokeWeight: 2
-				},
+				icon: circleIcon(color, 16),
 				title: v.properties.customers?.name
 			});
 
-			const iw = new (window as any).google.maps.InfoWindow({
+			const iw = new google.maps.InfoWindow({
 				content: `<div style="font-family:sans-serif;padding:4px;min-width:160px">
-          <p style="font-weight:600;margin:0 0 2px;font-size:13px">${v.properties.customers?.name ?? ''}</p>
-          <p style="color:#64748b;font-size:11px;margin:0 0 2px">${v.properties.address}</p>
-          <p style="color:${color};font-size:11px;margin:0;font-weight:600">👤 ${v.technician_name}</p>
+          <p style="font-weight:600;margin:0 0 2px;font-size:13px">${escapeHtml(v.properties.customers?.name)}</p>
+          <p style="color:#64748b;font-size:11px;margin:0 0 2px">${escapeHtml(v.properties.address)}</p>
+          <p style="color:${color};font-size:11px;margin:0;font-weight:600">👤 ${escapeHtml(v.technician_name)}</p>
         </div>`
 			});
 
@@ -223,7 +211,7 @@
 		</div>
 	{:else}
 		{#each technicians as tech, ti (tech.id)}
-			{@const techVisits = visits.filter((v: any) => v.technician_id === tech.id)}
+			{@const techVisits = visits.filter((v) => v.technician_id === tech.id)}
 			{#if techVisits.length > 0}
 				<div class="mb-4">
 					<div class="flex items-center gap-2 mb-2">

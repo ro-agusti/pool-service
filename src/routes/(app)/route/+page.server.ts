@@ -103,8 +103,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		routeVisits: routeVisits ?? [],
 		selectedDate,
 		today,
-		weekDates,
-		googleMapsKey: PUBLIC_GOOGLE_MAPS_KEY
+		weekDates
 	};
 };
 
@@ -183,7 +182,7 @@ export const actions: Actions = {
 			const apiData = await res.json();
 			const apiRoute = apiData.routes?.[0];
 			const optimizedOrder: number[] = apiRoute?.optimizedIntermediateWaypointIndex ?? [];
-			const legs: any[] = apiRoute?.legs ?? [];
+			const legs: { duration?: string; distanceMeters?: number }[] = apiRoute?.legs ?? [];
 
 			const intermediateVisits = hasOrigin ? validVisits : validVisits.slice(1);
 			const reordered = [

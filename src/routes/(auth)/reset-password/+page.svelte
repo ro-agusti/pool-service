@@ -15,14 +15,14 @@
 	let password = $state('');
 	let confirm = $state('');
 
-	let supabase: any;
+	let supabase: ReturnType<typeof createClient>;
 
 	onMount(() => {
 		supabase = createClient(PUBLIC_SUPABASE_URL, PUBLIC_SUPABASE_ANON_KEY);
 
 		const {
 			data: { subscription }
-		} = supabase.auth.onAuthStateChange((event: string, session: any) => {
+		} = supabase.auth.onAuthStateChange((event, session) => {
 			if (event === 'PASSWORD_RECOVERY' || (event === 'SIGNED_IN' && session)) {
 				sessionReady = true;
 			}

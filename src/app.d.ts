@@ -2,6 +2,11 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '$lib/database';
 
 declare global {
+	interface Window {
+		/** Called from the nearby-visits map InfoWindow button. */
+		moveVisit?: (visitId: string) => void;
+	}
+
 	namespace App {
 		interface Locals {
 			supabase: SupabaseClient<Database>;

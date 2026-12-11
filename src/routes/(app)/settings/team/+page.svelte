@@ -2,9 +2,9 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
-	import { PUBLIC_GOOGLE_MAPS_KEY } from '$env/static/public';
 	import type { PageData, ActionData } from './$types';
 	import { WEEKDAYS_SHORT } from '$lib/constants';
+	import { loadGoogleMaps } from '$lib/google-maps';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 	let { team } = $derived(data);
@@ -27,7 +27,7 @@
 
 	function initNewMemberMaps() {
 		if (!newAddressInput) return;
-		const autocomplete = new (window as any).google.maps.places.Autocomplete(newAddressInput, {
+		const autocomplete = new google.maps.places.Autocomplete(newAddressInput, {
 			componentRestrictions: { country: 'au' },
 			fields: ['formatted_address'],
 			types: ['address']
@@ -39,16 +39,7 @@
 	}
 
 	function loadNewMemberMaps() {
-		if ((window as any).google?.maps?.places) {
-			initNewMemberMaps();
-			return;
-		}
-		(window as any).initNewMemberMaps = initNewMemberMaps;
-		const script = document.createElement('script');
-		script.src = `https://maps.googleapis.com/maps/api/js?key=${PUBLIC_GOOGLE_MAPS_KEY}&libraries=places&callback=initNewMemberMaps`;
-		script.async = true;
-		script.defer = true;
-		document.head.appendChild(script);
+		loadGoogleMaps().then(initNewMemberMaps);
 	}
 
 	function cancelForm() {

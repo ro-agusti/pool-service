@@ -20,6 +20,7 @@
 		"@sveltejs/adapter-auto": "^7.0.0",
 		"@sveltejs/kit": "^2.50.2",
 		"@sveltejs/vite-plugin-svelte": "^6.2.4",
+		"@types/google.maps": "^3.67.1",
 		"@types/node": "^22",
 		"eslint": "^10.0.3",
 		"eslint-config-prettier": "^10.1.8",

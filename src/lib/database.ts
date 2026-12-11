@@ -57,3 +57,12 @@ export type Database = MergeDeep<
 
 export type Tables<T extends keyof Database['public']['Tables']> =
 	Database['public']['Tables'][T]['Row'];
+
+/** Water-test columns of visit_checklists. */
+export type WaterParamKey =
+	| 'ph'
+	| 'chlorine'
+	| 'alkalinity'
+	| 'stabiliser'
+	| 'salt'
+	| 'calcium_hardness';

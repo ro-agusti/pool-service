@@ -3,7 +3,23 @@ import type { RequestHandler } from './$types';
 import { ANTHROPIC_API_KEY } from '$env/static/private';
 
 export const POST: RequestHandler = async ({ request }) => {
-	const { properties, technicians } = await request.json();
+	const {
+		properties,
+		technicians
+	}: {
+		properties: {
+			id: string;
+			address: string;
+			suburb: string | null;
+			lat: number | null;
+			lng: number | null;
+			preferredDay: number | null;
+			recurrence: string | null;
+			currentTechName: string | null;
+			customers?: { name: string } | null;
+		}[];
+		technicians: { id: string; name: string }[];
+	} = await request.json();
 
 	const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -15,10 +31,10 @@ Your task: assign each property to the most suitable technician, optimizing for:
 3. Schedule compatibility — group properties with the same preferred day together per technician
 
 Technicians:
-${technicians.map((t: any) => `- ${t.name} (id: ${t.id})`).join('\n')}
+${technicians.map((t) => `- ${t.name} (id: ${t.id})`).join('\n')}
 
 Properties to assign:
-${properties.map((p: any) => `- id: ${p.id} | ${p.customers?.name ?? p.address} | ${p.suburb ?? ''} | lat: ${p.lat}, lng: ${p.lng} | current tech: ${p.currentTechName ?? 'unassigned'} | ${p.recurrence ?? 'no plan'} | preferred day: ${p.preferredDay !== null && p.preferredDay !== undefined ? dayNames[p.preferredDay] : 'any'}`).join('\n')}
+${properties.map((p) => `- id: ${p.id} | ${p.customers?.name ?? p.address} | ${p.suburb ?? ''} | lat: ${p.lat}, lng: ${p.lng} | current tech: ${p.currentTechName ?? 'unassigned'} | ${p.recurrence ?? 'no plan'} | preferred day: ${p.preferredDay !== null && p.preferredDay !== undefined ? dayNames[p.preferredDay] : 'any'}`).join('\n')}
 
 Rules:
 - Every property with a plan must be assigned to exactly one technician

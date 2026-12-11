@@ -86,7 +86,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 		visitHistory = (history ?? [])
 			.map((v) => ({
 				...v,
-				visit_checklists: v.visit_checklists ? [v.visit_checklists as any] : []
+				visit_checklists: v.visit_checklists ? [v.visit_checklists] : []
 			}))
 			.filter((v) => v.visit_checklists.length > 0);
 	}

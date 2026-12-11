@@ -1,5 +1,4 @@
 import type { PageServerLoad } from './$types';
-import { PUBLIC_GOOGLE_MAPS_KEY } from '$env/static/public';
 import { redirect } from '@sveltejs/kit';
 import { supabaseAdmin as admin } from '$lib/server/supabase-admin';
 import { todayISO, weekOf } from '$lib/utils/dates';
@@ -64,7 +63,6 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		technicians,
 		selectedDate,
 		today,
-		weekDates,
-		googleMapsKey: PUBLIC_GOOGLE_MAPS_KEY
+		weekDates
 	};
 };

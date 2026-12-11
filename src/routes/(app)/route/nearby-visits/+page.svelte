@@ -2,12 +2,12 @@
 	import { enhance } from '$app/forms';
 	import { onMount } from 'svelte';
 	import type { PageData } from './$types';
+	import { circleIcon, escapeHtml, latLng, loadGoogleMaps } from '$lib/google-maps';
 
 	let { data }: { data: PageData } = $props();
-	let { selectedDate, today, todayVisits, nearbyVisits, centerLat, centerLng, googleMapsKey } =
-		$derived(data);
+	let { selectedDate, today, todayVisits, nearbyVisits, centerLat, centerLng } = $derived(data);
 
-	let map: any = null;
+	let map: google.maps.Map | null = null;
 	let mapEl: HTMLDivElement;
 	let selectedVisitId = $state<string | null>(null);
 
@@ -31,12 +31,7 @@
 	}
 
 	onMount(() => {
-		const script = document.createElement('script');
-		script.src = `https://maps.googleapis.com/maps/api/js?key=${googleMapsKey}&callback=initNearbyMap`;
-		script.async = true;
-		script.defer = true;
-		(window as any).initNearbyMap = initMap;
-		document.head.appendChild(script);
+		loadGoogleMaps().then(initMap);
 	});
 
 	function initMap() {
@@ -45,7 +40,7 @@
 		const center =
 			centerLat && centerLng ? { lat: centerLat, lng: centerLng } : { lat: -26.65, lng: 153.09 };
 
-		map = new (window as any).google.maps.Map(mapEl, {
+		map = new google.maps.Map(mapEl, {
 			zoom: 11,
 			center,
 			mapTypeControl: false,
@@ -57,16 +52,17 @@
 			]
 		});
 
-		const bounds = new (window as any).google.maps.LatLngBounds();
+		const bounds = new google.maps.LatLngBounds();
 
 		// Visitas del día — grises
-		todayVisits.forEach((v: any) => {
-			const pos = { lat: v.properties.lat, lng: v.properties.lng };
-			const marker = new (window as any).google.maps.Marker({
+		todayVisits.forEach((v) => {
+			const pos = latLng(v.properties);
+			if (!pos) return;
+			const marker = new google.maps.Marker({
 				position: pos,
 				map,
 				icon: {
-					path: (window as any).google.maps.SymbolPath.CIRCLE,
+					path: google.maps.SymbolPath.CIRCLE,
 					scale: 14,
 					fillColor: '#94A3B8',
 					fillOpacity: 0.8,
@@ -75,10 +71,10 @@
 				},
 				title: v.properties.customers?.name
 			});
-			const iw = new (window as any).google.maps.InfoWindow({
+			const iw = new google.maps.InfoWindow({
 				content: `<div style="font-family:sans-serif;padding:4px">
-          <p style="font-weight:600;margin:0 0 2px;font-size:13px">${v.properties.customers?.name ?? ''}</p>
-          <p style="color:#64748b;font-size:11px;margin:0">${v.properties.address}</p>
+          <p style="font-weight:600;margin:0 0 2px;font-size:13px">${escapeHtml(v.properties.customers?.name)}</p>
+          <p style="color:#64748b;font-size:11px;margin:0">${escapeHtml(v.properties.address)}</p>
           <p style="color:#94a3b8;font-size:11px;margin:2px 0 0">Scheduled today</p>
         </div>`
 			});
@@ -87,36 +83,30 @@
 		});
 
 		// Visitas cercanas — sky-500 con número
-		nearbyVisits.forEach((v: any, i: number) => {
-			const pos = { lat: v.properties.lat, lng: v.properties.lng };
-			const marker = new (window as any).google.maps.Marker({
+		nearbyVisits.forEach((v, i) => {
+			const pos = latLng(v.properties);
+			if (!pos) return;
+			const marker = new google.maps.Marker({
 				position: pos,
 				map,
 				label: { text: String(i + 1), color: 'white', fontSize: '12px', fontWeight: 'bold' },
-				icon: {
-					path: (window as any).google.maps.SymbolPath.CIRCLE,
-					scale: 18,
-					fillColor: '#0EA5E9',
-					fillOpacity: 1,
-					strokeColor: 'white',
-					strokeWeight: 2
-				},
+				icon: circleIcon('#0EA5E9', 18),
 				title: v.properties.customers?.name
 			});
 
 			// InfoWindow con botón de mover
 			const iwContent = `
         <div style="font-family:sans-serif;padding:4px;min-width:180px">
-          <p style="font-weight:600;margin:0 0 2px;font-size:13px">${v.properties.customers?.name ?? ''}</p>
-          <p style="color:#64748b;font-size:11px;margin:0 0 4px">${v.properties.address}</p>
+          <p style="font-weight:600;margin:0 0 2px;font-size:13px">${escapeHtml(v.properties.customers?.name)}</p>
+          <p style="color:#64748b;font-size:11px;margin:0 0 4px">${escapeHtml(v.properties.address)}</p>
           <p style="color:#0EA5E9;font-size:11px;margin:0 0 8px">${formatDateFull(v.scheduled_date)}${v.distanceKm ? ' · ' + v.distanceKm + ' km' : ''}</p>
-          <button onclick="window.moveVisit('${v.id}')"
+          <button onclick="window.moveVisit('${escapeHtml(v.id)}')"
             style="width:100%;padding:6px;background:#0EA5E9;color:white;border:none;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer">
             ✦ Add to today
           </button>
         </div>`;
 
-			const iw = new (window as any).google.maps.InfoWindow({ content: iwContent });
+			const iw = new google.maps.InfoWindow({ content: iwContent });
 
 			marker.addListener('click', () => {
 				iw.open(map, marker);
@@ -129,7 +119,7 @@
 		if (todayVisits.length > 0 || nearbyVisits.length > 0) map.fitBounds(bounds);
 
 		// Global handler para el botón dentro del InfoWindow
-		(window as any).moveVisit = (visitId: string) => {
+		window.moveVisit = (visitId: string) => {
 			selectedVisitId = visitId;
 			// Submit the hidden form
 			const form = document.getElementById(`move-form-${visitId}`) as HTMLFormElement;

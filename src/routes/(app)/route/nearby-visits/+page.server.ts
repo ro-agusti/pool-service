@@ -1,5 +1,4 @@
 import type { PageServerLoad, Actions } from './$types';
-import { PUBLIC_GOOGLE_MAPS_KEY } from '$env/static/public';
 import { fail, redirect } from '@sveltejs/kit';
 import { updateVisit } from '$lib/server/visits';
 import { todayISO, addDays } from '$lib/utils/dates';
@@ -75,8 +74,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		todayVisits: validTodayVisits,
 		nearbyVisits,
 		centerLat,
-		centerLng,
-		googleMapsKey: PUBLIC_GOOGLE_MAPS_KEY
+		centerLng
 	};
 };
 

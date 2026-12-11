@@ -1,14 +1,11 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { createClient } from '@supabase/supabase-js';
-	import {
-		PUBLIC_SUPABASE_URL,
-		PUBLIC_SUPABASE_ANON_KEY,
-		PUBLIC_GOOGLE_MAPS_KEY
-	} from '$env/static/public';
+	import { PUBLIC_SUPABASE_URL, PUBLIC_SUPABASE_ANON_KEY } from '$env/static/public';
 	import { onMount } from 'svelte';
 	import type { PageData } from './$types';
 	import { AU_STATES } from '$lib/constants';
+	import { loadGoogleMaps } from '$lib/google-maps';
 
 	let { data }: { data: PageData } = $props();
 	let { orgSettings } = $derived(data);
@@ -30,21 +27,12 @@
 	});
 
 	function initMaps() {
-		if ((window as any).google?.maps?.places) {
-			initAutocomplete();
-			return;
-		}
-		(window as any).initGooglePlaces = initAutocomplete;
-		const script = document.createElement('script');
-		script.src = `https://maps.googleapis.com/maps/api/js?key=${PUBLIC_GOOGLE_MAPS_KEY}&libraries=places&callback=initGooglePlaces`;
-		script.async = true;
-		script.defer = true;
-		document.head.appendChild(script);
+		loadGoogleMaps().then(initAutocomplete);
 	}
 
 	function initAutocomplete() {
 		if (!addressInput) return;
-		const autocomplete = new (window as any).google.maps.places.Autocomplete(addressInput, {
+		const autocomplete = new google.maps.places.Autocomplete(addressInput, {
 			componentRestrictions: { country: 'au' },
 			fields: ['address_components'],
 			types: ['address']

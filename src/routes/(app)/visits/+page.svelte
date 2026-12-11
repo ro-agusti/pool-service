@@ -183,8 +183,7 @@
 								day: 'numeric',
 								month: 'short'
 							})}
-				{@const totalVisits =
-					day.techGroups.reduce((s: number, t: any) => s + t.visits, 0) + day.unassigned}
+				{@const totalVisits = day.techGroups.reduce((s, t) => s + t.visits, 0) + day.unassigned}
 				<div class="bg-card border border-border rounded-xl overflow-hidden">
 					<button
 						onclick={() => selectDay(day.date)}
@@ -419,7 +418,7 @@
 			<div class="mb-3">
 				<h2 class="text-base font-medium text-text">{formatDate(selectedDate)}</h2>
 				<p class="text-xs text-muted">
-					{visits.filter((v: any) => v.status === 'completed').length}/{visits.length} completed
+					{visits.filter((v) => v.status === 'completed').length}/{visits.length} completed
 				</p>
 			</div>
 			<div class="space-y-2 mb-6">
@@ -532,7 +531,7 @@
 		<div class="mb-4">
 			<h1 class="text-xl font-semibold text-text">{formatDate(selectedDate)}</h1>
 			<p class="text-sm text-muted">
-				{visits.filter((v: any) => v.status === 'completed').length}/{visits.length} completed
+				{visits.filter((v) => v.status === 'completed').length}/{visits.length} completed
 			</p>
 		</div>
 

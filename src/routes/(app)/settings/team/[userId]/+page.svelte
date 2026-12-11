@@ -2,8 +2,8 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import type { PageData } from './$types';
-	import { PUBLIC_GOOGLE_MAPS_KEY } from '$env/static/public';
 	import { WEEKDAYS_SHORT } from '$lib/constants';
+	import { loadGoogleMaps } from '$lib/google-maps';
 
 	let addressInput: HTMLInputElement;
 
@@ -48,7 +48,7 @@
 
 	function initAutocomplete() {
 		if (!addressInput) return;
-		const autocomplete = new (window as any).google.maps.places.Autocomplete(addressInput, {
+		const autocomplete = new google.maps.places.Autocomplete(addressInput, {
 			componentRestrictions: { country: 'au' },
 			fields: ['formatted_address'],
 			types: ['address']
@@ -60,16 +60,7 @@
 	}
 
 	function loadMaps() {
-		if ((window as any).google?.maps?.places) {
-			initAutocomplete();
-			return;
-		}
-		(window as any).initTeamMaps = initAutocomplete;
-		const script = document.createElement('script');
-		script.src = `https://maps.googleapis.com/maps/api/js?key=${PUBLIC_GOOGLE_MAPS_KEY}&libraries=places&callback=initTeamMaps`;
-		script.async = true;
-		script.defer = true;
-		document.head.appendChild(script);
+		loadGoogleMaps().then(initAutocomplete);
 	}
 </script>
 

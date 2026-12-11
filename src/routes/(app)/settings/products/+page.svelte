@@ -15,12 +15,12 @@
 
 	const units = ['unit', 'kg', 'g', 'L', 'mL', 'tab'];
 
-	function startEdit(p: any) {
+	function startEdit(p: PageData['products'][number]) {
 		editingId = p.id;
 		name = p.name;
 		unit = p.unit;
 		unit_price = String(p.unit_price);
-		is_chemical = p.is_chemical;
+		is_chemical = p.is_chemical ?? false;
 	}
 
 	function cancelEdit() {
@@ -32,11 +32,11 @@
 		is_chemical = false;
 	}
 
-	let services = $derived(products.filter((p: any) => !p.is_chemical));
-	let chemicals = $derived(products.filter((p: any) => p.is_chemical));
+	let services = $derived(products.filter((p) => !p.is_chemical));
+	let chemicals = $derived(products.filter((p) => p.is_chemical));
 
 	// All IDs in current display order (services first, then chemicals)
-	let allIds = $derived([...services, ...chemicals].map((p: any) => p.id).join(','));
+	let allIds = $derived([...services, ...chemicals].map((p) => p.id).join(','));
 </script>
 
 <div>

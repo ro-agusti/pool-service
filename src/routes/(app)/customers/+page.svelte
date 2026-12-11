@@ -2,11 +2,11 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { enhance } from '$app/forms';
-	import type { PageData } from './$types';
+	import type { ActionData, PageData } from './$types';
 	import { page } from '$app/state';
 	import { toggled } from '$lib/utils/sets';
 
-	let { data, form }: { data: PageData; form: any } = $props();
+	let { data, form }: { data: PageData; form: ActionData } = $props();
 	let search = $state(data.search);
 	let debounce: ReturnType<typeof setTimeout>;
 	let isAdmin = $derived(page.data.user?.role === 'admin');
@@ -26,7 +26,7 @@
 	}
 
 	function selectAll() {
-		selectedIds = new Set(data.newXeroContacts?.map((c: any) => c.xeroId) ?? []);
+		selectedIds = new Set(data.newXeroContacts?.map((c) => c.xeroId) ?? []);
 	}
 
 	function selectNone() {

@@ -22,7 +22,11 @@ export default defineConfig(
 		rules: {
 			// typescript-eslint strongly recommend that you do not use the no-undef lint rule on TypeScript projects.
 			// see: https://typescript-eslint.io/troubleshooting/faqs/eslint/#i-get-errors-from-the-no-undef-rule-about-global-variables-not-being-defined-even-though-there-are-no-typescript-errors
-			'no-undef': 'off'
+			'no-undef': 'off',
+			// resolve() only matters when the app is served under kit.paths.base. This app is served
+			// from the root (no paths.base in svelte.config.js), so plain hrefs/goto() are correct.
+			// Re-enable and migrate links if a base path is ever introduced.
+			'svelte/no-navigation-without-resolve': 'off'
 		}
 	},
 	{

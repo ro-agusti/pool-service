@@ -256,10 +256,10 @@
 			<h2 class="text-lg font-medium text-text mb-3">Invoices</h2>
 
 			<!-- Pending -->
-			{#if data.invoices.filter((i: any) => i.status === 'pending' || i.status === 'overdue').length > 0}
+			{#if data.invoices.filter((i) => i.status === 'pending' || i.status === 'overdue').length > 0}
 				<p class="text-xs font-medium text-muted uppercase tracking-wider mb-2">Pending</p>
 				<div class="bg-card border border-border rounded-xl overflow-hidden mb-4">
-					{#each data.invoices.filter((i: any) => i.status === 'pending' || i.status === 'overdue') as inv, idx (inv.id)}
+					{#each data.invoices.filter((i) => i.status === 'pending' || i.status === 'overdue') as inv, idx (inv.id)}
 						<a
 							href="/visits/{inv.visits?.id ?? ''}/invoice?from=customer&customerId={customer.id}"
 							class="flex items-center justify-between px-4 py-3 hover:bg-surface transition-colors {idx !==
@@ -296,10 +296,10 @@
 			{/if}
 
 			<!-- Paid -->
-			{#if data.invoices.filter((i: any) => i.status === 'paid').length > 0}
+			{#if data.invoices.filter((i) => i.status === 'paid').length > 0}
 				<p class="text-xs font-medium text-muted uppercase tracking-wider mb-2">Paid</p>
 				<div class="bg-card border border-border rounded-xl overflow-hidden">
-					{#each data.invoices.filter((i: any) => i.status === 'paid') as inv, idx (inv.id)}
+					{#each data.invoices.filter((i) => i.status === 'paid') as inv, idx (inv.id)}
 						<a
 							href="/visits/{inv.visits?.id ?? ''}/invoice?from=customer&customerId={customer.id}"
 							class="flex items-center justify-between px-4 py-3 hover:bg-surface transition-colors {idx !==

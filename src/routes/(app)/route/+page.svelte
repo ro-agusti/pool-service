@@ -6,13 +6,14 @@
 	import StatusBadge from '$lib/components/StatusBadge.svelte';
 	import { formatTime } from '$lib/utils/format';
 	import { WEEKDAYS_SHORT } from '$lib/constants';
+	import { circleIcon, escapeHtml, latLng, loadGoogleMaps } from '$lib/google-maps';
+	import type { AiDaySuggestion } from '$lib/types/ai';
 
 	let { data }: { data: PageData } = $props();
-	let { visits, route, routeVisits, selectedDate, today, googleMapsKey, backlog, weekDates } =
-		$derived(data);
+	let { visits, route, routeVisits, selectedDate, today, backlog, weekDates } = $derived(data);
 
-	let map: any = null;
-	let markers: any[] = [];
+	let map: google.maps.Map | null = null;
+	let markers: google.maps.Marker[] = [];
 	let mapEl: HTMLDivElement;
 	let originInputEl: HTMLInputElement;
 
@@ -22,7 +23,7 @@
 	let gettingLocation = $state(false);
 
 	let loadingAI = $state(false);
-	let suggestion = $state<any>(null);
+	let suggestion = $state<AiDaySuggestion | null>(null);
 	let aiError = $state('');
 
 	const statusColors: Record<string, string> = {
@@ -36,7 +37,7 @@
 	let orderedVisits = $derived(
 		routeVisits.length
 			? routeVisits
-			: visits.map((v: any, i: number) => ({
+			: visits.map((v, i) => ({
 					visit_id: v.id,
 					position: i + 1,
 					visits: v,
@@ -46,7 +47,7 @@
 				}))
 	);
 
-	function getVisit(rv: any): any {
+	function getVisit(rv: (typeof orderedVisits)[number]) {
 		return rv.visits ?? null;
 	}
 
@@ -60,8 +61,14 @@
 		});
 	}
 
-	function openGoogleMaps(lat: number, lng: number, address: string) {
-		const url = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&destination_place_name=${encodeURIComponent(address)}&travelmode=driving`;
+	/** Opens Google Maps driving directions to a point; does nothing without coordinates. */
+	function openGoogleMaps(target: {
+		lat: number | null;
+		lng: number | null;
+		address: string | null;
+	}) {
+		if (target.lat == null || target.lng == null) return;
+		const url = `https://www.google.com/maps/dir/?api=1&destination=${target.lat},${target.lng}&destination_place_name=${encodeURIComponent(target.address ?? '')}&travelmode=driving`;
 		window.open(url, '_blank');
 	}
 
@@ -95,7 +102,7 @@
 		const now = new Date();
 		const currentTime = now.toLocaleTimeString('en-AU', { hour: '2-digit', minute: '2-digit' });
 
-		const visitsPayload = orderedVisits.map((rv: any) => {
+		const visitsPayload = orderedVisits.map((rv) => {
 			const v = getVisit(rv);
 			return {
 				id: v?.id ?? rv.visit_id,
@@ -110,7 +117,7 @@
 		});
 
 		const todayDate = new Date(selectedDate + 'T00:00:00');
-		const backlogPayload = (backlog ?? []).map((v: any) => {
+		const backlogPayload = (backlog ?? []).map((v) => {
 			const visitDate = new Date(v.scheduled_date + 'T00:00:00');
 			const daysOverdue = Math.floor(
 				(todayDate.getTime() - visitDate.getTime()) / (1000 * 60 * 60 * 24)
@@ -156,24 +163,11 @@
 			if (originInputEl) originInputEl.value = label;
 		}
 
-		// Always reassign initMap to current component instance
-		(window as any).initMap = initMap;
-
-		if ((window as any).google?.maps) {
-			initMap();
-		} else {
-			const script = document.createElement('script');
-			script.src = `https://maps.googleapis.com/maps/api/js?key=${googleMapsKey}&libraries=places&callback=initMap`;
-			script.async = true;
-			script.defer = true;
-			document.head.appendChild(script);
-		}
+		loadGoogleMaps().then(initMap);
 	});
 	function initMap() {
-		console.log('initMap, visits:', visits.length, 'routeVisits:', routeVisits.length);
-
 		if (!mapEl) return;
-		map = new (window as any).google.maps.Map(mapEl, {
+		map = new google.maps.Map(mapEl, {
 			zoom: 11,
 			center: { lat: -26.65, lng: 153.09 },
 			mapTypeControl: false,
@@ -186,16 +180,17 @@
 		});
 
 		if (originInputEl) {
-			const autocomplete = new (window as any).google.maps.places.Autocomplete(originInputEl, {
+			const autocomplete = new google.maps.places.Autocomplete(originInputEl, {
 				componentRestrictions: { country: 'au' },
 				fields: ['geometry', 'formatted_address']
 			});
 			autocomplete.addListener('place_changed', () => {
 				const place = autocomplete.getPlace();
-				if (place.geometry) {
-					originLat = place.geometry.location.lat();
-					originLng = place.geometry.location.lng();
-					originLabel = place.formatted_address;
+				const location = place.geometry?.location;
+				if (location) {
+					originLat = location.lat();
+					originLng = location.lng();
+					originLabel = place.formatted_address ?? '';
 					sessionStorage.setItem(
 						'route_origin',
 						JSON.stringify({ lat: originLat, lng: originLng, label: originLabel })
@@ -213,27 +208,20 @@
 		markers.forEach((m) => m.setMap(null));
 		markers = [];
 
-		const bounds = new (window as any).google.maps.LatLngBounds();
+		const bounds = new google.maps.LatLngBounds();
 
 		if (originLat && originLng) {
-			const originMarker = new (window as any).google.maps.Marker({
+			const originMarker = new google.maps.Marker({
 				position: { lat: originLat, lng: originLng },
 				map,
-				icon: {
-					path: (window as any).google.maps.SymbolPath.CIRCLE,
-					scale: 12,
-					fillColor: '#1e293b',
-					fillOpacity: 1,
-					strokeColor: 'white',
-					strokeWeight: 2
-				},
+				icon: circleIcon('#1e293b', 12),
 				title: 'Starting point'
 			});
 			markers.push(originMarker);
 			bounds.extend({ lat: originLat, lng: originLng });
 		}
 
-		const visitsToShow = orderedVisits.filter((rv: any) => {
+		const visitsToShow = orderedVisits.filter((rv) => {
 			const v = rv.visits;
 			return (
 				v?.properties?.lat &&
@@ -243,29 +231,23 @@
 			);
 		});
 
-		visitsToShow.forEach((rv: any, i: number) => {
+		visitsToShow.forEach((rv, i) => {
 			const visit = rv.visits;
-			const pos = { lat: visit.properties.lat, lng: visit.properties.lng };
+			const pos = latLng(visit.properties);
+			if (!pos) return;
 
-			const marker = new (window as any).google.maps.Marker({
+			const marker = new google.maps.Marker({
 				position: pos,
 				map,
 				label: { text: String(i + 1), color: 'white', fontSize: '12px', fontWeight: 'bold' },
-				icon: {
-					path: (window as any).google.maps.SymbolPath.CIRCLE,
-					scale: 18,
-					fillColor: statusColors[visit.status] ?? '#0EA5E9',
-					fillOpacity: 1,
-					strokeColor: 'white',
-					strokeWeight: 2
-				},
+				icon: circleIcon(statusColors[visit.status] ?? '#0EA5E9', 18),
 				title: visit.properties.customers?.name
 			});
 
-			const infoWindow = new (window as any).google.maps.InfoWindow({
+			const infoWindow = new google.maps.InfoWindow({
 				content: `<div style="font-family:sans-serif;padding:4px;min-width:150px">
-          <p style="font-weight:600;margin:0 0 2px">${visit.properties.customers?.name ?? ''}</p>
-          <p style="color:#64748b;font-size:12px;margin:0">${visit.properties.address}</p>
+          <p style="font-weight:600;margin:0 0 2px">${escapeHtml(visit.properties.customers?.name)}</p>
+          <p style="color:#64748b;font-size:12px;margin:0">${escapeHtml(visit.properties.address)}</p>
         </div>`
 			});
 
@@ -499,7 +481,7 @@
 						{#if suggestion.lat && suggestion.lng}
 							<button
 								type="button"
-								onclick={() => openGoogleMaps(suggestion.lat, suggestion.lng, suggestion.address)}
+								onclick={() => suggestion && openGoogleMaps(suggestion)}
 								class="flex-1 py-2 bg-primary text-white text-xs font-medium rounded-lg hover:bg-primary-dark transition-colors"
 							>
 								Navigate →
@@ -530,7 +512,7 @@
 	{#if visits.length >= 1}
 		<form method="POST" action="?/optimizeRoute" class="mb-4" onsubmit={handleSubmit}>
 			<input type="hidden" name="date" value={selectedDate} />
-			<input type="hidden" name="visitIds" value={JSON.stringify(visits.map((v: any) => v.id))} />
+			<input type="hidden" name="visitIds" value={JSON.stringify(visits.map((v) => v.id))} />
 			<input type="hidden" name="originLat" value="" />
 			<input type="hidden" name="originLng" value="" />
 			<button
@@ -619,9 +601,6 @@
 									{visit.properties?.address}{#if visit.properties?.suburb}, {visit.properties
 											.suburb}{/if}
 								</p>
-								{#if visit.technician_name}<p class="text-xs text-muted mt-0.5">
-										👤 {visit.technician_name}
-									</p>{/if}
 								<div class="flex items-center gap-2 mt-0.5">
 									{#if rv.estimated_arrival}
 										<span class="text-xs text-primary font-medium"
@@ -671,12 +650,7 @@
 							{#if visit.properties?.lat && visit.properties?.lng}
 								<button
 									type="button"
-									onclick={() =>
-										openGoogleMaps(
-											visit.properties.lat,
-											visit.properties.lng,
-											visit.properties.address
-										)}
+									onclick={() => openGoogleMaps(visit.properties)}
 									class="p-1.5 bg-primary/10 text-primary rounded-lg hover:bg-primary/20 transition-colors flex-shrink-0"
 									title="Navigate"
 								>

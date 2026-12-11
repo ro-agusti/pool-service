@@ -4,6 +4,7 @@
 	import type { PageData } from './$types';
 	import StatusBadge from '$lib/components/StatusBadge.svelte';
 	import { formatTime, formatRecurrence } from '$lib/utils/format';
+	import type { WaterParamKey } from '$lib/database';
 
 	let { data }: { data: PageData } = $props();
 	let { visit, checklist, lastVisit, visitHistory, productMap, hasChecklist, existingInvoice } =
@@ -56,7 +57,13 @@
 		fromRoute ? '← Route' : fromCustomerResolved ? '← Property' : '← Visits'
 	);
 
-	const waterParams = [
+	const waterParams: {
+		key: WaterParamKey;
+		label: string;
+		unit: string;
+		min: number;
+		max: number;
+	}[] = [
 		{ key: 'ph', label: 'pH', unit: '', min: 7.2, max: 7.6 },
 		{ key: 'chlorine', label: 'Chlorine', unit: 'ppm', min: 1, max: 3 },
 		{ key: 'alkalinity', label: 'Alkalinity', unit: 'ppm', min: 80, max: 120 },
@@ -81,7 +88,7 @@
 		!checklist || !visitHistory
 			? []
 			: [
-					...[...visitHistory].reverse().map((v: any) => ({
+					...[...visitHistory].reverse().map((v) => ({
 						date: v.scheduled_date,
 						cl: v.visit_checklists?.[0] ?? null,
 						isCurrent: false
@@ -97,9 +104,7 @@
 		!hasTrend
 			? ([] as TrendAlert[])
 			: waterParams.reduce((alerts: TrendAlert[], p) => {
-					const statuses = trendPoints.map((tp) =>
-						getStatus((tp.cl as any)?.[p.key] ?? null, p.min, p.max)
-					);
+					const statuses = trendPoints.map((tp) => getStatus(tp.cl?.[p.key] ?? null, p.min, p.max));
 					const last = statuses[statuses.length - 1];
 					if (last !== 'high' && last !== 'low') return alerts;
 					// Contar desde el final cuántas consecutivas tienen el mismo status
@@ -143,7 +148,7 @@
 		<p class="text-xs font-medium text-muted uppercase tracking-wider mb-2">Water analysis</p>
 		<div class="grid grid-cols-3 gap-2 mb-4">
 			{#each waterParams as param (param.key)}
-				{@const val = (checklist as any)[param.key]}
+				{@const val = checklist[param.key]}
 				{@const status = getStatus(val, param.min, param.max)}
 				{#if val != null}
 					<div class="bg-surface rounded-xl p-3">
@@ -201,12 +206,12 @@
 						</thead>
 						<tbody class="divide-y divide-border">
 							{#each waterParams as param (param.key)}
-								{@const hasAnyVal = trendPoints.some((tp) => (tp.cl as any)?.[param.key] != null)}
+								{@const hasAnyVal = trendPoints.some((tp) => tp.cl?.[param.key] != null)}
 								{#if hasAnyVal}
 									<tr>
 										<td class="px-4 py-2.5 text-xs text-muted whitespace-nowrap">{param.label}</td>
 										{#each trendPoints as tp, idx (idx)}
-											{@const val = (tp.cl as any)?.[param.key] ?? null}
+											{@const val = tp.cl?.[param.key] ?? null}
 											{@const status = getStatus(val, param.min, param.max)}
 											<td class="px-3 py-2.5 text-right whitespace-nowrap">
 												{#if val != null}

@@ -1,13 +1,15 @@
 import { json } from '@sveltejs/kit';
 import { ANTHROPIC_API_KEY } from '$env/static/private';
 import type { RequestHandler } from './$types';
+import type { AiDayRequest } from '$lib/types/ai';
 
 export const POST: RequestHandler = async ({ request }) => {
-	const { currentLat, currentLng, visits, backlog, currentTime } = await request.json();
+	const { currentLat, currentLng, visits, backlog, currentTime }: AiDayRequest =
+		await request.json();
 
 	const visitLines = visits
 		.map(
-			(v: any) =>
+			(v) =>
 				`- [${v.id}] ${v.address}, ${v.suburb} (${v.status}) — ${v.customerName}${v.estimatedArrival ? ` · ETA ${v.estimatedArrival}` : ''}${v.lat ? ` [${v.lat},${v.lng}]` : ''}`
 		)
 		.join('\n');
@@ -16,7 +18,7 @@ export const POST: RequestHandler = async ({ request }) => {
 		backlog.length > 0
 			? backlog
 					.map(
-						(v: any) =>
+						(v) =>
 							`- [${v.id}] ${v.address}, ${v.suburb} — overdue ${v.daysOverdue} day(s) — ${v.customerName}${v.lat ? ` [${v.lat},${v.lng}]` : ''}`
 					)
 					.join('\n')

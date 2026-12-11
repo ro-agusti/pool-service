@@ -1,6 +1,5 @@
 // src/routes/(app)/customers/map/+page.server.ts
 import type { PageServerLoad, Actions } from './$types';
-import { PUBLIC_GOOGLE_MAPS_KEY } from '$env/static/public';
 import { fail, redirect } from '@sveltejs/kit';
 import { allBelongToOrg, belongsToOrg } from '$lib/server/guards';
 import { supabaseAdmin as admin } from '$lib/server/supabase-admin';
@@ -53,8 +52,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 
 	return {
 		properties: propertiesWithPlan,
-		technicians: technicians ?? [],
-		googleMapsKey: PUBLIC_GOOGLE_MAPS_KEY
+		technicians: technicians ?? []
 	};
 };
 

@@ -9,14 +9,14 @@
 	let { property, customer, plans, nextVisit, visitHistory } = $derived(data);
 
 	const days = WEEKDAYS;
-	let activePlan = $derived(plans.find((p: any) => p.active) ?? null);
+	let activePlan = $derived(plans.find((p) => p.active) ?? null);
 	let filter = $state<'active' | 'inactive' | 'all'>('active');
 	let filteredPlans = $derived(
 		filter === 'all'
 			? plans
 			: filter === 'active'
-				? plans.filter((p: any) => p.active)
-				: plans.filter((p: any) => !p.active)
+				? plans.filter((p) => p.active)
+				: plans.filter((p) => !p.active)
 	);
 	let openServicePlan = $state(true);
 	let openHistory = $state(true);
@@ -24,7 +24,7 @@
 	let filteredHistory = $derived(
 		historyFilter === 'all'
 			? (visitHistory ?? [])
-			: (visitHistory ?? []).filter((v: any) => v.status === historyFilter)
+			: (visitHistory ?? []).filter((v) => v.status === historyFilter)
 	);
 
 	function formatDate(dateStr: string): string {
@@ -195,7 +195,7 @@
 					{#each [['active', 'Active'], ['inactive', 'Inactive'], ['all', 'All']] as [val, label] (val)}
 						<button
 							type="button"
-							onclick={() => (filter = val as any)}
+							onclick={() => (filter = val as typeof filter)}
 							class="px-3 py-1.5 transition-colors {filter === val
 								? 'bg-primary text-white'
 								: 'bg-card text-muted hover:bg-surface'}"

@@ -1,0 +1,58 @@
+// Loads the Google Maps JS API (with the Places library) once per page session.
+// Every page with a map or address autocomplete goes through here, so the script
+// is never injected twice when navigating between them.
+
+import { PUBLIC_GOOGLE_MAPS_KEY } from '$env/static/public';
+
+const CALLBACK = '__onGoogleMapsLoaded';
+
+let pending: Promise<typeof google.maps> | null = null;
+
+export function loadGoogleMaps(): Promise<typeof google.maps> {
+	if (typeof google !== 'undefined' && google.maps?.places) return Promise.resolve(google.maps);
+
+	pending ??= new Promise((resolve, reject) => {
+		(window as unknown as Record<string, () => void>)[CALLBACK] = () => resolve(google.maps);
+
+		const script = document.createElement('script');
+		script.src = `https://maps.googleapis.com/maps/api/js?key=${PUBLIC_GOOGLE_MAPS_KEY}&libraries=places&callback=${CALLBACK}`;
+		script.async = true;
+		script.onerror = () => {
+			pending = null;
+			reject(new Error('Google Maps failed to load'));
+		};
+		document.head.appendChild(script);
+	});
+
+	return pending;
+}
+
+/** The circle marker icon used on every map. */
+export function circleIcon(fillColor: string, scale = 14): google.maps.Symbol {
+	return {
+		path: google.maps.SymbolPath.CIRCLE,
+		scale,
+		fillColor,
+		fillOpacity: 1,
+		strokeColor: 'white',
+		strokeWeight: 2
+	};
+}
+
+/** Escapes text for use inside the HTML string of an InfoWindow. */
+export function escapeHtml(value: unknown): string {
+	return String(value ?? '')
+		.replace(/&/g, '&amp;')
+		.replace(/</g, '&lt;')
+		.replace(/>/g, '&gt;')
+		.replace(/"/g, '&quot;')
+		.replace(/'/g, '&#39;');
+}
+
+/** A map position from nullable lat/lng columns, or null when either is missing. */
+export function latLng(p: {
+	lat: number | null;
+	lng: number | null;
+}): google.maps.LatLngLiteral | null {
+	return p.lat != null && p.lng != null ? { lat: p.lat, lng: p.lng } : null;
+}

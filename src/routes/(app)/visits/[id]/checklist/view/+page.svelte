@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { PageData } from './$types';
 	import { formatTime } from '$lib/utils/format';
+	import type { WaterParamKey } from '$lib/database';
 
 	let { data }: { data: PageData } = $props();
 	let { visit, checklist, productMap } = $derived(data);
@@ -14,7 +15,13 @@
 		});
 	}
 
-	const waterParams = [
+	const waterParams: {
+		key: WaterParamKey;
+		label: string;
+		unit: string;
+		min: number;
+		max: number;
+	}[] = [
 		{ key: 'ph', label: 'pH', unit: '', min: 7.2, max: 7.6 },
 		{ key: 'chlorine', label: 'Free chlorine', unit: 'ppm', min: 1, max: 3 },
 		{ key: 'alkalinity', label: 'Alkalinity', unit: 'ppm', min: 80, max: 120 },
@@ -80,7 +87,7 @@
 				<p class="text-sm font-medium text-text px-4 py-3 border-b border-border">Water test</p>
 				<div class="divide-y divide-border">
 					{#each waterParams as param (param.key)}
-						{@const val = (checklist as any)[param.key]}
+						{@const val = checklist[param.key]}
 						{@const status = getStatus(val, param.min, param.max)}
 						{#if val != null}
 							<div class="px-4 py-3 flex items-center justify-between">

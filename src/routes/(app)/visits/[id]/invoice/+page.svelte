@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import type { PageData } from './$types';
+	import type { ActionData, PageData } from './$types';
 	import { onMount } from 'svelte';
 
-	let { data, form }: { data: PageData; form: any } = $props();
+	let { data, form }: { data: PageData; form: ActionData } = $props();
 	let { visit, orgSettings, invoice, lines, total, fromCustomer, xeroConnected } = $derived(data);
 
 	let generating = $state(false);

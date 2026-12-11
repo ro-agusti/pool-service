@@ -6,21 +6,32 @@
 	import { WEEKDAYS_SHORT } from '$lib/constants';
 	import { kmBetween } from '$lib/utils/geo';
 	import { toggled } from '$lib/utils/sets';
+	import { circleIcon, latLng, loadGoogleMaps } from '$lib/google-maps';
 
 	let { data }: { data: PageData } = $props();
-	let { properties, technicians, googleMapsKey } = $derived(data);
+	let { properties, technicians } = $derived(data);
 
-	let map: any = null;
+	let map: google.maps.Map | null = null;
 	let mapEl: HTMLDivElement;
-	let markers: any[] = [];
+	let markers: google.maps.Marker[] = [];
 
-	let selectedProperty = $state<any>(null);
+	type MapProperty = PageData['properties'][number];
+	interface Assignment {
+		planId: string;
+		propertyId: string;
+		technicianId: string;
+		currentTechId: string | null;
+		distKm: number;
+		reason: string;
+	}
+
+	let selectedProperty = $state<MapProperty | null>(null);
 	let reassigning = $state(false);
 	let selectedTechId = $state<string>('');
 
 	// Auto-assign state
 	let computing = $state(false);
-	let assignments = $state<any[]>([]);
+	let assignments = $state<Assignment[]>([]);
 	let selectedAssignments = $state<Set<string>>(new Set());
 	let applying = $state(false);
 	let showingPreview = $state(false);
@@ -39,35 +50,24 @@
 	const dayLabels = WEEKDAYS_SHORT;
 
 	let techColorMap = $derived(
-		Object.fromEntries(
-			technicians.map((t: any, i: number) => [t.id, techColors[i % techColors.length]])
-		)
+		Object.fromEntries(technicians.map((t, i) => [t.id, techColors[i % techColors.length]]))
 	);
 
-	function getMarkerColor(p: any): string {
+	function getMarkerColor(p: MapProperty): string {
 		if (showingPreview) {
-			const a = assignments.find((r: any) => r.propertyId === p.id);
+			const a = assignments.find((r) => r.propertyId === p.id);
 			if (a && selectedAssignments.has(p.id)) return techColorMap[a.technicianId] ?? '#94A3B8';
 		}
 		return p.technician_id ? (techColorMap[p.technician_id] ?? '#94A3B8') : '#94A3B8';
 	}
 
 	onMount(() => {
-		(window as any).initCustomersMap = initMap;
-		if ((window as any).google?.maps) {
-			initMap();
-		} else {
-			const script = document.createElement('script');
-			script.src = `https://maps.googleapis.com/maps/api/js?key=${googleMapsKey}&callback=initCustomersMap`;
-			script.async = true;
-			script.defer = true;
-			document.head.appendChild(script);
-		}
+		loadGoogleMaps().then(initMap);
 	});
 
 	function initMap() {
 		if (!mapEl) return;
-		map = new (window as any).google.maps.Map(mapEl, {
+		map = new google.maps.Map(mapEl, {
 			zoom: 11,
 			center: { lat: -26.65, lng: 153.09 },
 			mapTypeControl: false,
@@ -85,21 +85,15 @@
 		if (!map) return;
 		markers.forEach((m) => m.setMap(null));
 		markers = [];
-		const bounds = new (window as any).google.maps.LatLngBounds();
-		properties.forEach((p: any) => {
-			const pos = { lat: p.lat, lng: p.lng };
+		const bounds = new google.maps.LatLngBounds();
+		properties.forEach((p) => {
+			const pos = latLng(p);
+			if (!pos) return;
 			const color = getMarkerColor(p);
-			const marker = new (window as any).google.maps.Marker({
+			const marker = new google.maps.Marker({
 				position: pos,
 				map,
-				icon: {
-					path: (window as any).google.maps.SymbolPath.CIRCLE,
-					scale: 14,
-					fillColor: color,
-					fillOpacity: 1,
-					strokeColor: 'white',
-					strokeWeight: 2
-				},
+				icon: circleIcon(color),
 				title: p.customers?.name
 			});
 			marker.addListener('click', () => {
@@ -124,48 +118,48 @@
 		showingPreview = false;
 
 		try {
-			const activeTechs = technicians.filter((t: any) => t.lat && t.lng);
+			const activeTechs = technicians.flatMap((t) =>
+				t.lat && t.lng ? [{ ...t, lat: t.lat, lng: t.lng }] : []
+			);
 			if (activeTechs.length === 0) return;
 
-			const activeIds = new Set(activeTechs.map((t: any) => t.id));
+			const activeIds = new Set(activeTechs.map((t) => t.id));
 			const propertiesWithPlan = properties.flatMap((p) =>
 				p.active_plan && p.lat && p.lng
 					? [{ ...p, active_plan: p.active_plan, lat: p.lat, lng: p.lng }]
 					: []
 			);
-			const loadMap: Record<string, number> = Object.fromEntries(
-				activeTechs.map((t: any) => [t.id, 0])
-			);
+			const loadMap: Record<string, number> = Object.fromEntries(activeTechs.map((t) => [t.id, 0]));
 
 			// Hardest to assign first (fewest eligible techs)
-			const sorted = [...propertiesWithPlan].sort((a: any, b: any) => {
-				const eligA = activeTechs.filter((t: any) =>
+			const sorted = [...propertiesWithPlan].sort((a, b) => {
+				const eligA = activeTechs.filter((t) =>
 					(t.working_days ?? [1, 2, 3, 4, 5]).includes(a.active_plan.preferred_day_of_week + 1)
 				).length;
-				const eligB = activeTechs.filter((t: any) =>
+				const eligB = activeTechs.filter((t) =>
 					(t.working_days ?? [1, 2, 3, 4, 5]).includes(b.active_plan.preferred_day_of_week + 1)
 				).length;
 				return eligA - eligB;
 			});
 
-			const result: any[] = [];
+			const result: Assignment[] = [];
 
 			for (const prop of sorted) {
 				const dow = prop.active_plan.preferred_day_of_week;
 				const currentTechId = prop.active_plan.technician_id ?? null;
 
-				const eligible = activeTechs.filter((t: any) =>
+				const eligible = activeTechs.filter((t) =>
 					(t.working_days ?? [1, 2, 3, 4, 5]).includes(dow + 1)
 				);
 				if (eligible.length === 0) continue;
 
 				const ranked = eligible
-					.map((t: any) => ({
+					.map((t) => ({
 						...t,
 						dist: kmBetween(prop.lat, prop.lng, t.lat, t.lng),
 						load: loadMap[t.id] ?? 0
 					}))
-					.sort((a: any, b: any) => {
+					.sort((a, b) => {
 						if (a.load !== b.load) return a.load - b.load;
 						return a.dist - b.dist;
 					});
@@ -186,8 +180,8 @@
 			assignments = result;
 			selectedAssignments = new Set(
 				assignments
-					.filter((a: any) => a.technicianId !== a.currentTechId || a.currentTechId === null)
-					.map((a: any) => a.propertyId)
+					.filter((a) => a.technicianId !== a.currentTechId || a.currentTechId === null)
+					.map((a) => a.propertyId)
 			);
 			showingPreview = true;
 		} finally {
@@ -195,8 +189,8 @@
 		}
 	}
 
-	function getTechName(id: string) {
-		return technicians.find((t: any) => t.id === id)?.name ?? '—';
+	function getTechName(id: string | null) {
+		return technicians.find((t) => t.id === id)?.name ?? '—';
 	}
 
 	function discardAssignments() {
@@ -214,7 +208,7 @@
 		const counts: Record<string, number> = {};
 		for (const p of properties) {
 			if (!p.active_plan) continue;
-			const a = assignments.find((r: any) => r.propertyId === p.id);
+			const a = assignments.find((r) => r.propertyId === p.id);
 			const techId = a && selectedAssignments.has(p.id) ? a.technicianId : p.technician_id;
 			if (techId) counts[techId] = (counts[techId] ?? 0) + 1;
 		}
@@ -310,7 +304,7 @@
 	<!-- Auto-assign preview panel -->
 	{#if showingPreview}
 		{@const changes = assignments.filter(
-			(a: any) => a.technicianId !== a.currentTechId || a.currentTechId === null
+			(a) => a.technicianId !== a.currentTechId || a.currentTechId === null
 		)}
 		<div class="bg-slate-900 text-white rounded-xl p-4 mb-4">
 			<div class="flex items-center justify-between mb-3">
@@ -363,7 +357,7 @@
 				<!-- Changes list -->
 				<div class="space-y-2 mb-4 max-h-56 overflow-y-auto">
 					{#each changes as a (a.propertyId)}
-						{@const prop = properties.find((p: any) => p.id === a.propertyId)}
+						{@const prop = properties.find((p) => p.id === a.propertyId)}
 						<label class="flex items-start gap-3 cursor-pointer">
 							<input
 								type="checkbox"
@@ -377,7 +371,9 @@
 									<div class="flex items-center gap-1 text-xs">
 										<span
 											class="w-2 h-2 rounded-full"
-											style="background-color: {techColorMap[a.currentTechId] ?? '#94A3B8'}"
+											style="background-color: {(a.currentTechId &&
+												techColorMap[a.currentTechId]) ||
+												'#94A3B8'}"
 										></span>
 										<span class="text-slate-400">{getTechName(a.currentTechId)}</span>
 										<span class="text-slate-500 mx-0.5">→</span>
@@ -396,7 +392,7 @@
 
 				<div class="flex items-center gap-3">
 					<button
-						onclick={() => (selectedAssignments = new Set(changes.map((a: any) => a.propertyId)))}
+						onclick={() => (selectedAssignments = new Set(changes.map((a) => a.propertyId)))}
 						class="text-xs text-slate-400 hover:text-white transition-colors">Select all</button
 					>
 					<span class="text-slate-600">·</span>
@@ -424,7 +420,7 @@
 								type="hidden"
 								name="assignments"
 								value={JSON.stringify(
-									assignments.filter((a: any) => selectedAssignments.has(a.propertyId))
+									assignments.filter((a) => selectedAssignments.has(a.propertyId))
 								)}
 							/>
 							<button
