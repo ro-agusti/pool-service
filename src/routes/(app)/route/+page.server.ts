@@ -126,7 +126,6 @@ export const actions: Actions = {
 
 		if (visitIds.length === 0) throw redirect(303, `/route?date=${selectedDate}`);
 
-
 		const { data: visits } = await admin
 			.from('visits')
 			.select('id, properties(address, suburb, lat, lng)')
@@ -245,7 +244,11 @@ export const actions: Actions = {
 
 type RouteVisitInput = Pick<
 	Tables<'route_visits'>,
-	'visit_id' | 'position' | 'estimated_arrival' | 'estimated_travel_mins' | 'estimated_distance_meters'
+	| 'visit_id'
+	| 'position'
+	| 'estimated_arrival'
+	| 'estimated_travel_mins'
+	| 'estimated_distance_meters'
 >;
 
 async function saveRoute(

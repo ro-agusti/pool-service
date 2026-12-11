@@ -1,28 +1,26 @@
 {
-  "deno.enablePaths": [
-    "supabase/functions"
-  ],
-  "deno.lint": true,
-  "deno.unstable": [
-    "bare-node-builtins",
-    "byonm",
-    "sloppy-imports",
-    "unsafe-proto",
-    "webgpu",
-    "broadcast-channel",
-    "worker-options",
-    "cron",
-    "kv",
-    "ffi",
-    "fs",
-    "http",
-    "net"
-  ],
-  "[typescript]": {
-    "editor.defaultFormatter": "esbenp.prettier-vscode"
-  },
-  "workbench.colorTheme": "Solarized Light",
-  "workbench.preferredDarkColorTheme": "Light+",
-  "workbench.preferredLightColorTheme": "Default High Contrast",
-  "workbench.preferredHighContrastLightColorTheme": "Visual Studio Light"
+	"deno.enablePaths": ["supabase/functions"],
+	"deno.lint": true,
+	"deno.unstable": [
+		"bare-node-builtins",
+		"byonm",
+		"sloppy-imports",
+		"unsafe-proto",
+		"webgpu",
+		"broadcast-channel",
+		"worker-options",
+		"cron",
+		"kv",
+		"ffi",
+		"fs",
+		"http",
+		"net"
+	],
+	"[typescript]": {
+		"editor.defaultFormatter": "esbenp.prettier-vscode"
+	},
+	"workbench.colorTheme": "Solarized Light",
+	"workbench.preferredDarkColorTheme": "Light+",
+	"workbench.preferredLightColorTheme": "Default High Contrast",
+	"workbench.preferredHighContrastLightColorTheme": "Visual Studio Light"
 }

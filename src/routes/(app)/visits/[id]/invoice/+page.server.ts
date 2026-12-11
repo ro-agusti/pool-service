@@ -8,7 +8,6 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 	const fromCustomer =
 		url.searchParams.get('from') === 'customer' ? url.searchParams.get('customerId') : null;
 
-
 	const { data: visit } = await admin
 		.from('visits')
 		.select(
@@ -100,7 +99,9 @@ function buildInvoiceLines(
 
 	const serviceLines = (checklist?.tasks_completed ?? []).flatMap((id): InvoiceLine[] => {
 		const p = productMap.get(id);
-		return p ? [{ name: p.name, qty: 1, unit: p.unit, unit_price: p.unit_price, total: p.unit_price }] : [];
+		return p
+			? [{ name: p.name, qty: 1, unit: p.unit, unit_price: p.unit_price, total: p.unit_price }]
+			: [];
 	});
 
 	const chemicalLines = (checklist?.chemicals_added ?? [])
@@ -178,51 +179,54 @@ export const actions: Actions = {
 	},
 
 	markPaid: async ({ params, locals, request }) => {
-  const form = await request.formData()
-  const fromCustomer = form.get('fromCustomer') as string | null
-  const suffix = fromCustomer ? `?from=customer&customerId=${fromCustomer}` : ''
+		const form = await request.formData();
+		const fromCustomer = form.get('fromCustomer') as string | null;
+		const suffix = fromCustomer ? `?from=customer&customerId=${fromCustomer}` : '';
 
+		// Marcar como paid en ClearWave
+		const { data: invoice } = await admin
+			.from('invoices')
+			.update({ status: 'paid', paid_at: new Date().toISOString() })
+			.eq('visit_id', params.id)
+			.select('id, xero_invoice_id')
+			.single();
 
-  // Marcar como paid en ClearWave
-  const { data: invoice } = await admin
-    .from('invoices')
-    .update({ status: 'paid', paid_at: new Date().toISOString() })
-    .eq('visit_id', params.id)
-    .select('id, xero_invoice_id')
-    .single()
+		// Si tiene xero_invoice_id, actualizar en Xero también
+		if (invoice?.xero_invoice_id) {
+			const auth = await getXeroToken(locals.user!.org_id);
 
-  // Si tiene xero_invoice_id, actualizar en Xero también
-  if (invoice?.xero_invoice_id) {
-    const auth = await getXeroToken(locals.user!.org_id)
+			if (auth) {
+				const res = await fetch(
+					`https://api.xero.com/api.xro/2.0/Invoices/${invoice.xero_invoice_id}`,
+					{
+						method: 'POST',
+						headers: {
+							Authorization: `Bearer ${auth.token}`,
+							'Xero-tenant-id': auth.tenantId,
+							'Content-Type': 'application/json',
+							Accept: 'application/json'
+						},
+						body: JSON.stringify({
+							Invoices: [
+								{
+									InvoiceID: invoice.xero_invoice_id,
+									Status: 'AUTHORISED'
+								}
+							]
+						})
+					}
+				);
+				const text = await res.text();
+				console.log('Xero markPaid →', res.status, text.slice(0, 200));
+			}
+		}
 
-    if (auth) {
-      const res = await fetch(`https://api.xero.com/api.xro/2.0/Invoices/${invoice.xero_invoice_id}`, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${auth.token}`,
-          'Xero-tenant-id': auth.tenantId,
-          'Content-Type': 'application/json',
-          Accept: 'application/json'
-        },
-        body: JSON.stringify({
-          Invoices: [{
-            InvoiceID: invoice.xero_invoice_id,
-            Status: 'AUTHORISED'
-          }]
-        })
-      })
-      const text = await res.text()
-      console.log('Xero markPaid →', res.status, text.slice(0, 200))
-    }
-  }
-
-  throw redirect(303, `/visits/${params.id}/invoice${suffix}`)
-},
+		throw redirect(303, `/visits/${params.id}/invoice${suffix}`);
+	},
 
 	syncXero: async ({ params, locals, request }) => {
 		const form = await request.formData();
 		const fromCustomer = form.get('fromCustomer') as string | null;
-
 
 		// 1. Get invoice + lines
 		const { data: invoice } = await admin
@@ -249,7 +253,8 @@ export const actions: Actions = {
 
 		// 3. Get valid Xero token
 		const auth = await getXeroToken(locals.user!.org_id);
-		if (!auth) return fail(400, { xeroError: 'Xero not connected. Go to Settings → Integrations.' });
+		if (!auth)
+			return fail(400, { xeroError: 'Xero not connected. Go to Settings → Integrations.' });
 
 		// Helper: xero fetch that always requests JSON
 		const xeroGet = async (url: string) => {
@@ -261,8 +266,12 @@ export const actions: Actions = {
 				}
 			});
 			const text = await res.text();
-			try { return { ok: res.ok, data: JSON.parse(text) }; }
-			catch { console.error('Xero GET parse error:', text); return { ok: false, data: null }; }
+			try {
+				return { ok: res.ok, data: JSON.parse(text) };
+			} catch {
+				console.error('Xero GET parse error:', text);
+				return { ok: false, data: null };
+			}
 		};
 
 		const xeroPost = async (url: string, body: any, method = 'PUT') => {
@@ -278,8 +287,11 @@ export const actions: Actions = {
 			});
 			const text = await res.text();
 			console.log(`Xero ${method} ${url} →`, res.status, text);
-			try { return { ok: res.ok, status: res.status, data: JSON.parse(text) }; }
-			catch { return { ok: false, status: res.status, data: null }; }
+			try {
+				return { ok: res.ok, status: res.status, data: JSON.parse(text) };
+			} catch {
+				return { ok: false, status: res.status, data: null };
+			}
 		};
 
 		// 4. Find or create contact
@@ -311,7 +323,10 @@ export const actions: Actions = {
 			}
 
 			if (xeroContactId) {
-				await admin.from('customers').update({ xero_contact_id: xeroContactId }).eq('id', customer.id);
+				await admin
+					.from('customers')
+					.update({ xero_contact_id: xeroContactId })
+					.eq('id', customer.id);
 			}
 		}
 
@@ -322,10 +337,13 @@ export const actions: Actions = {
 		dueDate.setDate(dueDate.getDate() + 14);
 		const dueDateStr = dueDate.toISOString().split('T')[0];
 
-		const { ok, status, data: invoiceData } = await xeroPost(
-			'https://api.xero.com/api.xro/2.0/Invoices',
-			{
-				Invoices: [{
+		const {
+			ok,
+			status,
+			data: invoiceData
+		} = await xeroPost('https://api.xero.com/api.xro/2.0/Invoices', {
+			Invoices: [
+				{
 					Type: 'ACCREC',
 					InvoiceNumber: `CW-${invoice.invoice_number}`,
 					Contact: { ContactID: xeroContactId },
@@ -336,11 +354,11 @@ export const actions: Actions = {
 						Description: l.name,
 						Quantity: l.qty,
 						UnitAmount: l.unit_price,
-            TaxType: 'OUTPUT'
+						TaxType: 'OUTPUT'
 					}))
-				}]
-			}
-		);
+				}
+			]
+		});
 
 		if (!ok) return fail(500, { xeroError: `Xero rejected the invoice (${status})` });
 
