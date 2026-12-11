@@ -1,10 +1,9 @@
 // src/routes/(app)/customers/map/+page.server.ts
 import type { PageServerLoad, Actions } from './$types';
-import { createClient } from '@supabase/supabase-js';
-import { PUBLIC_SUPABASE_URL, PUBLIC_GOOGLE_MAPS_KEY } from '$env/static/public';
-import { SUPABASE_SERVICE_ROLE_KEY } from '$env/static/private';
+import { PUBLIC_GOOGLE_MAPS_KEY } from '$env/static/public';
 import { fail, redirect } from '@sveltejs/kit';
 import { allBelongToOrg, belongsToOrg } from '$lib/server/guards';
+import { supabaseAdmin as admin } from '$lib/server/supabase-admin';
 
 // ─── Haversine distance in km ─────────────────────────────────────────────────
 function haversine(lat1: number, lng1: number, lat2: number, lng2: number): number {
@@ -102,7 +101,6 @@ function autoAssign(
 export const load: PageServerLoad = async ({ locals }) => {
 	if (locals.user?.role !== 'admin') throw redirect(303, '/customers');
 
-	const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 	const org_id = locals.user!.org_id;
 
 	const { data: properties } = await admin
@@ -162,7 +160,6 @@ export const actions: Actions = {
 			return fail(400, { error: 'Invalid technician' });
 		}
 
-		const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 		const { data: plan } = await admin
 			.from('service_plans')
 			.select('*')
@@ -230,7 +227,6 @@ export const actions: Actions = {
 			return fail(400, { error: 'Invalid technician' });
 		}
 
-		const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 		const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' });
 
 		for (const rec of assignments) {

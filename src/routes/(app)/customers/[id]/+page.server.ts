@@ -1,8 +1,6 @@
 import { error, redirect } from '@sveltejs/kit'
-import { createClient } from '@supabase/supabase-js'
-import { PUBLIC_SUPABASE_URL } from '$env/static/public'
-import { SUPABASE_SERVICE_ROLE_KEY } from '$env/static/private'
 import type { Actions, PageServerLoad } from './$types'
+import { supabaseAdmin as admin } from '$lib/server/supabase-admin'
 
 export const load: PageServerLoad = async ({ locals, params }) => {
   const { data: customer } = await locals.supabase
@@ -14,7 +12,6 @@ export const load: PageServerLoad = async ({ locals, params }) => {
   if (!customer) throw error(404, 'Customer not found')
 
   const isAdmin = locals.user?.role === 'admin'
-  const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
 
   let properties: any[] = []
 
@@ -87,7 +84,6 @@ export const actions: Actions = {
   deleteProperty: async ({ request, params, locals }) => {
     const form = await request.formData()
     const propertyId = form.get('propertyId') as string
-    const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
     await admin
       .from('properties')
       .delete()
@@ -96,7 +92,6 @@ export const actions: Actions = {
       .eq('org_id', locals.user!.org_id)
   },
   deleteCustomer: async ({ params, locals }) => {
-    const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
     await admin.from('customers').delete().eq('id', params.id).eq('org_id', locals.user!.org_id)
     throw redirect(303, '/customers')
   }

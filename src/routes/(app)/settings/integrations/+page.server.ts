@@ -1,14 +1,11 @@
 // src/routes/(app)/settings/integrations/+page.server.ts
 import { fail, redirect } from '@sveltejs/kit'
-import { createClient } from '@supabase/supabase-js'
-import { PUBLIC_SUPABASE_URL } from '$env/static/public'
-import { SUPABASE_SERVICE_ROLE_KEY } from '$env/static/private'
 import type { Actions, PageServerLoad } from './$types'
+import { supabaseAdmin as admin } from '$lib/server/supabase-admin'
 
 export const load: PageServerLoad = async ({ locals, url }) => {
   if (locals.user?.role !== 'admin') throw redirect(303, '/visits')
 
-  const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
 
   const { data: integration } = await admin
     .from('integrations')
@@ -28,7 +25,6 @@ export const actions: Actions = {
   disconnectXero: async ({ locals }) => {
     if (locals.user?.role !== 'admin') return fail(403, { error: 'Forbidden' })
 
-    const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
 
     const { error } = await admin
       .from('integrations')

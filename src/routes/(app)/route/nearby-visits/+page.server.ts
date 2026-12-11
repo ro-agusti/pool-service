@@ -1,8 +1,7 @@
 import type { PageServerLoad, Actions } from './$types'
-import { createClient } from '@supabase/supabase-js'
-import { PUBLIC_SUPABASE_URL, PUBLIC_GOOGLE_MAPS_KEY } from '$env/static/public'
-import { SUPABASE_SERVICE_ROLE_KEY } from '$env/static/private'
+import { PUBLIC_GOOGLE_MAPS_KEY } from '$env/static/public'
 import { fail, redirect } from '@sveltejs/kit'
+import { supabaseAdmin as admin } from '$lib/server/supabase-admin'
 
 function addDaysToStr(dateStr: string, days: number): string {
   const [y, m, d] = dateStr.split('-').map(Number)
@@ -99,7 +98,6 @@ export const actions: Actions = {
     const toDate     = form.get('toDate') as string
     const fromDate   = form.get('fromDate') as string
 
-    const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
 
     const { data: updated } = await admin
       .from('visits')

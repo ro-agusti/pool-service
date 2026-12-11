@@ -1,10 +1,8 @@
 // src/routes/api/xero/callback/+server.ts
 import { redirect, error } from '@sveltejs/kit'
-import { createClient } from '@supabase/supabase-js'
 import { XERO_CLIENT_ID, XERO_CLIENT_SECRET, XERO_REDIRECT_URI } from '$env/static/private'
-import { PUBLIC_SUPABASE_URL } from '$env/static/public'
-import { SUPABASE_SERVICE_ROLE_KEY } from '$env/static/private'
 import type { RequestHandler } from './$types'
+import { supabaseAdmin as admin } from '$lib/server/supabase-admin'
 
 export const GET: RequestHandler = async ({ url, locals }) => {
   if (!locals.user || locals.user.role !== 'admin') {
@@ -71,7 +69,6 @@ export const GET: RequestHandler = async ({ url, locals }) => {
   const tenant = tenants[0]
 
   // 3. Save to integrations table
-  const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
 
   const { error: dbError } = await admin
     .from('integrations')

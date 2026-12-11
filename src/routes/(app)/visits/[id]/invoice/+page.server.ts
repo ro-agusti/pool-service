@@ -1,14 +1,12 @@
 import { error, redirect, fail } from '@sveltejs/kit';
-import { createClient } from '@supabase/supabase-js';
-import { PUBLIC_SUPABASE_URL } from '$env/static/public';
-import { SUPABASE_SERVICE_ROLE_KEY, XERO_CLIENT_ID, XERO_CLIENT_SECRET } from '$env/static/private';
+import { XERO_CLIENT_ID, XERO_CLIENT_SECRET } from '$env/static/private';
 import type { PageServerLoad, Actions } from './$types';
+import { supabaseAdmin as admin } from '$lib/server/supabase-admin';
 
 export const load: PageServerLoad = async ({ locals, params, url }) => {
 	const fromCustomer =
 		url.searchParams.get('from') === 'customer' ? url.searchParams.get('customerId') : null;
 
-	const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 
 	const { data: visit } = await admin
 		.from('visits')
@@ -174,7 +172,6 @@ export const actions: Actions = {
 		const form = await request.formData();
 		const fromCustomer = form.get('fromCustomer') as string | null;
 		const suffix = fromCustomer ? `?from=customer&customerId=${fromCustomer}` : '';
-		const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 
 		const { data: existing } = await admin
 			.from('invoices')
@@ -260,7 +257,6 @@ export const actions: Actions = {
   const fromCustomer = form.get('fromCustomer') as string | null
   const suffix = fromCustomer ? `?from=customer&customerId=${fromCustomer}` : ''
 
-  const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
 
   // Marcar como paid en ClearWave
   const { data: invoice } = await admin
@@ -302,7 +298,6 @@ export const actions: Actions = {
 		const form = await request.formData();
 		const fromCustomer = form.get('fromCustomer') as string | null;
 
-		const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 
 		// 1. Get invoice + lines
 		const { data: invoice } = await admin

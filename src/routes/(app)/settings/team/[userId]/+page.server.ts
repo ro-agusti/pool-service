@@ -1,14 +1,12 @@
 // src/routes/(app)/settings/team/[userId]/+page.server.ts
 import { error, redirect } from '@sveltejs/kit'
-import { createClient } from '@supabase/supabase-js'
-import { PUBLIC_GOOGLE_MAPS_KEY, PUBLIC_SUPABASE_URL } from '$env/static/public'
-import { SUPABASE_SERVICE_ROLE_KEY } from '$env/static/private'
+import { PUBLIC_GOOGLE_MAPS_KEY } from '$env/static/public'
 import type { PageServerLoad, Actions } from './$types'
+import { supabaseAdmin as admin } from '$lib/server/supabase-admin'
 
 export const load: PageServerLoad = async ({ locals, params }) => {
   if (locals.user?.role !== 'admin') throw redirect(303, '/settings')
 
-  const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
   const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' })
 
   const { data: member } = await admin
@@ -63,7 +61,6 @@ export const actions: Actions = {
   const address     = form.get('address') as string | null
   const workingDays = form.getAll('working_days').map(Number)
 
-  const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
 
   // Geocode address if provided
   let lat: number | null = null
@@ -98,7 +95,6 @@ export const actions: Actions = {
     const fromDate = form.get('fromDate') as string
     const toDate   = form.get('toDate') as string
 
-    const admin  = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
     const adminId = locals.user!.id
 
     // Save away period on user
@@ -136,7 +132,6 @@ export const actions: Actions = {
   },
 
   cancelAway: async ({ params, locals }) => {
-    const admin  = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
     const adminId = locals.user!.id
 
     // Get away period before clearing it
@@ -184,7 +179,6 @@ export const actions: Actions = {
   },
 
   deactivate: async ({ params, locals }) => {
-    const admin   = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
     const adminId = locals.user!.id
     const today   = new Date().toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' })
 
@@ -222,7 +216,6 @@ export const actions: Actions = {
   },
 
   reactivate: async ({ params }) => {
-    const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
 
     await admin.from('users')
       .update({ active: true, away_from: null, away_to: null })

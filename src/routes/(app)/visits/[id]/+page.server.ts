@@ -1,8 +1,6 @@
 import { error, redirect } from '@sveltejs/kit'
-import { createClient } from '@supabase/supabase-js'
-import { PUBLIC_SUPABASE_URL } from '$env/static/public'
-import { SUPABASE_SERVICE_ROLE_KEY } from '$env/static/private'
 import type { PageServerLoad, Actions } from './$types'
+import { supabaseAdmin as admin } from '$lib/server/supabase-admin'
 
 export const load: PageServerLoad = async ({ locals, params, url }) => {
   const fromRoute = url.searchParams.get('from') === 'route'
@@ -117,7 +115,6 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 export const actions: Actions = {
   complete: async ({ params, locals, url }) => {
     const fromRoute = url.searchParams.get('from') === 'route'
-    const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
     await admin.from('visits').update({ status: 'completed' }).eq('id', params.id)
     await admin.from('visit_logs').insert({
       visit_id: params.id,
@@ -133,7 +130,6 @@ export const actions: Actions = {
     const fromRoute = url.searchParams.get('from') === 'route'
     const form = await request.formData()
     const skipReason = form.get('skipReason') as string
-    const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
     await admin
       .from('visits')
       .update({ status: 'skipped', skip_reason: skipReason })

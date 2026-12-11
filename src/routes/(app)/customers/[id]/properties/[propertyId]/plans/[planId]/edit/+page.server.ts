@@ -1,10 +1,8 @@
 // src/routes/(app)/customers/[id]/properties/[propertyId]/plans/[planId]/edit/+page.server.ts
 import { redirect, fail, error } from '@sveltejs/kit'
-import { createClient } from '@supabase/supabase-js'
-import { PUBLIC_SUPABASE_URL } from '$env/static/public'
-import { SUPABASE_SERVICE_ROLE_KEY } from '$env/static/private'
 import { belongsToOrg } from '$lib/server/guards'
 import type { Actions, PageServerLoad } from './$types'
+import { supabaseAdmin as admin } from '$lib/server/supabase-admin'
 
 function haversine(lat1: number, lng1: number, lat2: number, lng2: number): number {
   const R = 6371
@@ -16,7 +14,6 @@ function haversine(lat1: number, lng1: number, lat2: number, lng2: number): numb
 }
 
 export const load: PageServerLoad = async ({ locals, params }) => {
-  const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
 
   const { data: plan } = await locals.supabase
     .from('service_plans')
@@ -75,7 +72,6 @@ export const actions: Actions = {
       return fail(400, { error: 'Invalid technician' })
     }
 
-    const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
 
     const { error: err } = await admin
       .from('service_plans')
@@ -116,7 +112,6 @@ export const actions: Actions = {
   },
 
   delete: async ({ params, locals }) => {
-    const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
     const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' })
 
     await admin

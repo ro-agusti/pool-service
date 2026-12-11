@@ -1,8 +1,7 @@
 import { redirect, fail } from '@sveltejs/kit'
-import { createClient } from '@supabase/supabase-js'
-import { PUBLIC_SUPABASE_URL, PUBLIC_SUPABASE_ANON_KEY, PUBLIC_SITE_URL } from '$env/static/public'
-import { SUPABASE_SERVICE_ROLE_KEY } from '$env/static/private'
+import { PUBLIC_SITE_URL } from '$env/static/public'
 import type { Actions, PageServerLoad } from './$types'
+import { supabaseAdmin as admin } from '$lib/server/supabase-admin'
 
 export const load: PageServerLoad = async ({ locals }) => {
   if (locals.user) throw redirect(303, '/')
@@ -29,7 +28,6 @@ export const actions: Actions = {
     if (!data.user) return fail(400, { error: 'Could not create user.', email, name })
 
     // 2. Crear org y user row con service role (bypass RLS)
-    const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
 
     const slug = email.split('@')[0].toLowerCase().replace(/[^a-z0-9]/g, '-')
       + '-' + Math.random().toString(36).slice(2, 8)

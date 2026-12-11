@@ -1,9 +1,8 @@
 // src/routes/(app)/customers/+page.server.ts
 import { fail } from '@sveltejs/kit'
-import { createClient } from '@supabase/supabase-js'
-import { PUBLIC_SUPABASE_URL } from '$env/static/public'
-import { SUPABASE_SERVICE_ROLE_KEY, XERO_CLIENT_ID, XERO_CLIENT_SECRET } from '$env/static/private'
+import { XERO_CLIENT_ID, XERO_CLIENT_SECRET } from '$env/static/private'
 import type { PageServerLoad, Actions } from './$types'
+import { supabaseAdmin as admin } from '$lib/server/supabase-admin'
 
 // ── Xero token helper ─────────────────────────────────────────────────────────
 
@@ -89,7 +88,6 @@ export const load: PageServerLoad = async ({ locals, url }) => {
   let newXeroContacts: Array<{ xeroId: string; name: string; email: string | null; phone: string | null }> = []
 
   try {
-    const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
     const auth = await getValidXeroToken(admin, locals.user!.org_id)
 
     if (auth) {
@@ -150,7 +148,6 @@ export const actions: Actions = {
     const emails = JSON.parse(emailsRaw) as Record<string, string | null>
     const phones = JSON.parse(phonesRaw) as Record<string, string | null>
 
-    const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
 
     const rows = selected.map(xeroId => ({
       org_id: locals.user!.org_id,

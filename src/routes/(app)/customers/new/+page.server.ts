@@ -1,8 +1,6 @@
 import { redirect, fail } from '@sveltejs/kit'
-import { createClient } from '@supabase/supabase-js'
-import { PUBLIC_SUPABASE_URL } from '$env/static/public'
-import { SUPABASE_SERVICE_ROLE_KEY } from '$env/static/private'
 import type { Actions, PageServerLoad } from './$types'
+import { supabaseAdmin as admin } from '$lib/server/supabase-admin'
 
 export const load: PageServerLoad = async () => ({})
 
@@ -18,7 +16,6 @@ export const actions: Actions = {
 
     const org_id = locals.user!.org_id
 if (!org_id) return fail(400, { error: 'Could not resolve organization', name, email, phone, notes })
-const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
 const { data: customer, error } = await admin
   .from('customers')
   .insert({ org_id, name, email, phone, notes })

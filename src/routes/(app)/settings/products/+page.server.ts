@@ -1,8 +1,6 @@
 import { fail } from '@sveltejs/kit'
-import { createClient } from '@supabase/supabase-js'
-import { PUBLIC_SUPABASE_URL } from '$env/static/public'
-import { SUPABASE_SERVICE_ROLE_KEY } from '$env/static/private'
 import type { Actions, PageServerLoad } from './$types'
+import { supabaseAdmin as admin } from '$lib/server/supabase-admin'
 
 export const load: PageServerLoad = async ({ locals }) => {
   const { data: products } = await locals.supabase
@@ -24,7 +22,6 @@ export const actions: Actions = {
 
     if (!name || isNaN(unit_price)) return fail(400, { error: 'Name and price are required' })
 
-    const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
     const { error } = await admin.from('products').insert({
       org_id: locals.user!.org_id,
       name, unit, unit_price, is_chemical, active: true
@@ -42,7 +39,6 @@ export const actions: Actions = {
     const unit_price  = parseFloat(form.get('unit_price') as string)
     const is_chemical = form.get('is_chemical') === 'true'
 
-    const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
     const { error } = await admin.from('products')
       .update({ name, unit, unit_price, is_chemical })
       .eq('id', id)
@@ -66,7 +62,6 @@ export const actions: Actions = {
 
     ;[allIds[idx], allIds[swapIdx]] = [allIds[swapIdx], allIds[idx]]
 
-    const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
     await Promise.all(
       allIds.map((pid, i) =>
         admin.from('products').update({ sort_order: i + 1 }).eq('id', pid).eq('org_id', locals.user!.org_id)
@@ -79,7 +74,6 @@ export const actions: Actions = {
     const form = await request.formData()
     const id   = form.get('id') as string
 
-    const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
     await admin.from('products').delete().eq('id', id).eq('org_id', locals.user!.org_id)
     return { success: true }
   }

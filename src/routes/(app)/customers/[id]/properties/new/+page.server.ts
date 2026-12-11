@@ -1,8 +1,7 @@
 import { redirect, fail } from '@sveltejs/kit'
-import { createClient } from '@supabase/supabase-js'
-import { PUBLIC_SUPABASE_URL, PUBLIC_GOOGLE_MAPS_KEY } from '$env/static/public'
-import { SUPABASE_SERVICE_ROLE_KEY } from '$env/static/private'
+import { PUBLIC_GOOGLE_MAPS_KEY } from '$env/static/public'
 import type { Actions, PageServerLoad } from './$types'
+import { supabaseAdmin as admin } from '$lib/server/supabase-admin'
 
 export const load: PageServerLoad = async ({ locals, params }) => {
   const { data: customer } = await locals.supabase
@@ -43,7 +42,6 @@ export const actions: Actions = {
     const coords = await geocodeAddress(fullAddress)
 
     // params.id (customer) is verified to belong to the user's org in hooks.server.ts
-    const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
 
     const { error } = await admin
       .from('properties')

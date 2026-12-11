@@ -1,9 +1,7 @@
 import type { PageServerLoad, Actions } from './$types';
-import { createClient } from '@supabase/supabase-js';
-import { PUBLIC_SUPABASE_URL } from '$env/static/public';
-import { SUPABASE_SERVICE_ROLE_KEY } from '$env/static/private';
 import { fail, redirect } from '@sveltejs/kit';
 import { belongsToOrg } from '$lib/server/guards';
+import { supabaseAdmin as admin } from '$lib/server/supabase-admin';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	const dateParam = url.searchParams.get('date');
@@ -111,7 +109,6 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const visitsRaw = result.data ?? [];
 
 	// Obtener nombres de técnicos con service role (bypasea RLS)
-	const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 	const technicianIds = [...new Set(visitsRaw.map((v: any) => v.technician_id).filter(Boolean))];
 	let technicianMap: Record<string, string> = {};
 	if (technicianIds.length > 0) {
@@ -222,7 +219,6 @@ export const actions: Actions = {
 		const visitId = form.get('visitId') as string;
 		const oldStatus = form.get('oldStatus') as string;
 		const fromRoute = form.get('fromRoute') === 'true';
-		const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 
 		const { data: updated } = await admin
 			.from('visits')
@@ -254,7 +250,6 @@ export const actions: Actions = {
 		if (!(await belongsToOrg('users', newTechId, locals.user!.org_id)))
 			return fail(400, { error: 'Invalid technician' });
 
-		const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 
 		const { data: updated } = await admin
 			.from('visits')
@@ -281,7 +276,6 @@ export const actions: Actions = {
 		const visitId = form.get('visitId') as string;
 		const oldStatus = form.get('oldStatus') as string;
 		const skipReason = form.get('skipReason') as string;
-		const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 
 		const { data: updated } = await admin
 			.from('visits')
@@ -304,7 +298,6 @@ export const actions: Actions = {
 	cancelVisit: async ({ request, locals }) => {
 		const form = await request.formData();
 		const visitId = form.get('visitId') as string;
-		const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 
 		const { data: updated } = await admin
 			.from('visits')
@@ -328,7 +321,6 @@ export const actions: Actions = {
 		const visitId = form.get('visitId') as string;
 		const targetDate = form.get('targetDate') as string;
 		const oldDate = form.get('oldDate') as string;
-		const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 
 		const { data: updated } = await admin
 			.from('visits')
