@@ -1,10 +1,11 @@
 import { error } from '@sveltejs/kit'
 import { supabaseAdmin } from './supabase-admin'
 import { addDays, dayOfWeek, todayISO } from '$lib/utils/dates'
+import type { VisitStatus } from '$lib/constants'
 
 // ── Status changes ───────────────────────────────────────────────────────────
 
-export type VisitStatus = 'pending' | 'in_progress' | 'completed' | 'skipped' | 'cancelled'
+export type { VisitStatus }
 
 export interface VisitChanges {
   status?: VisitStatus

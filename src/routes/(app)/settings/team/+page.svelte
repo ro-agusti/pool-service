@@ -4,6 +4,7 @@
   import { page } from '$app/state'
   import { PUBLIC_GOOGLE_MAPS_KEY } from '$env/static/public'
   import type { PageData, ActionData } from './$types'
+  import { WEEKDAYS_SHORT } from '$lib/constants'
 
   let { data, form }: { data: PageData, form: ActionData } = $props()
   let { team } = $derived(data)
@@ -19,7 +20,7 @@
   let confirmDeleteId = $state<string | null>(null)
   let loading = $state(false)
 
-  const dayLabels = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun']
+  const dayLabels = WEEKDAYS_SHORT
   const currentUserId = $derived(page.data.user?.id)
 
   let newAddressInput: HTMLInputElement

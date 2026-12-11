@@ -4,13 +4,14 @@
   import type { PageData } from './$types'
   import { PUBLIC_GOOGLE_MAPS_KEY } from '$env/static/public'
   import { onMount } from 'svelte'
+  import { WEEKDAYS_SHORT } from '$lib/constants'
 
   let addressInput: HTMLInputElement
 
   let { data }: { data: PageData } = $props()
   let { member, plans, pendingVisits } = $derived(data)
 
-  const dayLabels = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun']
+  const dayLabels = WEEKDAYS_SHORT
 
   let editing = $state(false)
   let editName = $state(member.name ?? '')

@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { PageData } from './$types'
+  import { formatTime } from '$lib/utils/format'
 
   let { data }: { data: PageData } = $props()
   let { visit, checklist, productMap } = $derived(data)
@@ -8,14 +9,6 @@
     return new Date(dateStr + 'T00:00:00').toLocaleDateString('en-AU', {
       weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
     })
-  }
-
-  function formatTime(t: string | null): string {
-    if (!t) return ''
-    const [h, m] = t.slice(0, 5).split(':').map(Number)
-    const ampm = h < 12 ? 'AM' : 'PM'
-    const h12 = h === 0 ? 12 : h > 12 ? h - 12 : h
-    return `${h12}:${String(m).padStart(2, '0')} ${ampm}`
   }
 
   const waterParams = [

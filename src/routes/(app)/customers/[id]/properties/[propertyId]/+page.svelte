@@ -1,11 +1,14 @@
 <script lang="ts">
   import { enhance } from '$app/forms'
   import type { PageData } from './$types'
+  import StatusBadge from '$lib/components/StatusBadge.svelte'
+  import { formatTime } from '$lib/utils/format'
+  import { WEEKDAYS } from '$lib/constants'
 
   let { data }: { data: PageData } = $props()
   let { property, customer, plans, nextVisit, visitHistory } = $derived(data)
 
-  const days = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday']
+  const days = WEEKDAYS
   let activePlan = $derived(plans.find((p: any) => p.active) ?? null)
   let filter = $state<'active' | 'inactive' | 'all'>('active')
   let filteredPlans = $derived(
@@ -20,22 +23,6 @@
     historyFilter === 'all' ? (visitHistory ?? []) :
     (visitHistory ?? []).filter((v: any) => v.status === historyFilter)
   )
-
-  const statusColors: Record<string, string> = {
-    pending:     'bg-blue-50 text-blue-600 border-blue-200',
-    in_progress: 'bg-amber-50 text-amber-600 border-amber-200',
-    completed:   'bg-green-50 text-green-600 border-green-200',
-    skipped:     'bg-slate-100 text-slate-500 border-slate-200',
-    cancelled:   'bg-red-50 text-red-400 border-red-200',
-  }
-
-  function formatTime(t: string | null): string {
-    if (!t) return ''
-    const [h, m] = t.slice(0, 5).split(':').map(Number)
-    const ampm = h < 12 ? 'AM' : 'PM'
-    const h12 = h === 0 ? 12 : h > 12 ? h - 12 : h
-    return `${h12}:${String(m).padStart(2, '0')} ${ampm}`
-  }
 
   function formatDate(dateStr: string): string {
     return new Date(dateStr + 'T00:00:00').toLocaleDateString('en-AU', {
@@ -259,9 +246,7 @@
                       $ {visit.invoiceStatus}
                     </span>
                   {/if}
-                  <span class="text-xs px-2 py-0.5 rounded-full border capitalize {statusColors[visit.status]}">
-                    {visit.status.replace('_', ' ')}
-                  </span>
+                  <StatusBadge status={visit.status} />
                   <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" class="text-muted"><polyline points="9 18 15 12 9 6"/></svg>
                 </div>
               </a>

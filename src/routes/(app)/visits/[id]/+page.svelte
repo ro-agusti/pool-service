@@ -2,6 +2,8 @@
   import { enhance } from '$app/forms'
   import { onMount } from 'svelte'
   import type { PageData } from './$types'
+  import StatusBadge from '$lib/components/StatusBadge.svelte'
+  import { formatTime, formatRecurrence } from '$lib/utils/format'
 
   let { data }: { data: PageData } = $props()
   let { visit, checklist, lastVisit, visitHistory, productMap, hasChecklist, existingInvoice } = $derived(data)
@@ -19,16 +21,6 @@
     else if (saved?.startsWith('customer:')) fromCustomerResolved = saved.replace('customer:', '')
   })
 
-  const days = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday']
-
-  function formatTime(t: string | null): string {
-    if (!t) return ''
-    const [h, m] = t.slice(0, 5).split(':').map(Number)
-    const ampm = h < 12 ? 'AM' : 'PM'
-    const h12 = h === 0 ? 12 : h > 12 ? h - 12 : h
-    return `${h12}:${String(m).padStart(2, '0')} ${ampm}`
-  }
-
   function formatDate(dateStr: string): string {
     return new Date(dateStr + 'T00:00:00').toLocaleDateString('en-AU', {
       weekday: 'short', day: 'numeric', month: 'short'
@@ -39,15 +31,6 @@
     return new Date(dateStr + 'T00:00:00').toLocaleDateString('en-AU', {
       day: 'numeric', month: 'short'
     })
-  }
-
-  function formatRecurrence(plan: any): string {
-    if (!plan) return ''
-    const day = days[plan.preferred_day_of_week]
-    if (plan.recurrence === 'weekly') return `Every ${day}`
-    if (plan.recurrence === 'fortnightly') return `Every 2nd ${day}`
-    if (plan.recurrence === 'monthly') return `Monthly on ${day}s`
-    return ''
   }
 
   let equipment = $derived(visit.service_plans?.pool_equipment ?? { pump: null, filter: null, chlorinator: null })
@@ -135,13 +118,7 @@ let trendAlerts = $derived(
           <p class="text-xs text-muted mt-0.5">{formatTime(visit.scheduled_time)}</p>
         {/if}
       </div>
-      <span class="text-xs px-2 py-1 rounded-full border capitalize flex-shrink-0
-        {visit.status === 'in_progress' ? 'bg-amber-50 text-amber-600 border-amber-200' :
-         visit.status === 'completed'   ? 'bg-green-50 text-green-600 border-green-200' :
-         visit.status === 'skipped'     ? 'bg-slate-100 text-slate-500 border-slate-200' :
-         'bg-blue-50 text-blue-600 border-blue-200'}">
-        {visit.status.replace('_', ' ')}
-      </span>
+      <StatusBadge status={visit.status} size="md" />
     </div>
   </div>
 

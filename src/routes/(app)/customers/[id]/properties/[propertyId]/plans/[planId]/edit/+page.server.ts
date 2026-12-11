@@ -5,15 +5,7 @@ import type { Actions, PageServerLoad } from './$types'
 import { supabaseAdmin as admin } from '$lib/server/supabase-admin'
 import { generatePlanVisits } from '$lib/server/visits'
 import { todayISO } from '$lib/utils/dates'
-
-function haversine(lat1: number, lng1: number, lat2: number, lng2: number): number {
-  const R = 6371
-  const dLat = (lat2 - lat1) * Math.PI / 180
-  const dLng = (lng2 - lng1) * Math.PI / 180
-  const a = Math.sin(dLat/2) ** 2 +
-    Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLng/2) ** 2
-  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
-}
+import { kmBetween } from '$lib/utils/geo'
 
 export const load: PageServerLoad = async ({ locals, params }) => {
 
@@ -41,7 +33,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
   const technicians = (rawTechs ?? []).map((t) => {
     let distanceKm: number | null = null
     if (property?.lat && property?.lng && t.lat && t.lng) {
-      distanceKm = Math.round(haversine(property.lat, property.lng, t.lat, t.lng))
+      distanceKm = Math.round(kmBetween(property.lat, property.lng, t.lat, t.lng))
     }
     return { ...t, distanceKm }
   }).sort((a, b) => {

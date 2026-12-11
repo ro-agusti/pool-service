@@ -4,6 +4,7 @@
   import { PUBLIC_SUPABASE_URL, PUBLIC_SUPABASE_ANON_KEY, PUBLIC_GOOGLE_MAPS_KEY } from '$env/static/public'
   import { onMount } from 'svelte'
   import type { PageData } from './$types'
+  import { AU_STATES } from '$lib/constants'
 
   let { data }: { data: PageData } = $props()
   let { orgSettings } = $derived(data)
@@ -232,7 +233,7 @@
             <select name="state"
               bind:this={stateSelect}
               class="w-full px-3 py-2 text-sm border border-border rounded-lg bg-white text-text focus:outline-none focus:ring-2 focus:ring-primary">
-              {#each ['NSW','VIC','QLD','WA','SA','TAS','ACT','NT'] as s}
+              {#each AU_STATES as s}
                 <option value={s} selected={orgSettings?.state === s}>{s}</option>
               {/each}
             </select>

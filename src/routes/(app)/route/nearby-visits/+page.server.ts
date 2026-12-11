@@ -4,16 +4,7 @@ import { fail, redirect } from '@sveltejs/kit'
 import { supabaseAdmin as admin } from '$lib/server/supabase-admin'
 import { updateVisit } from '$lib/server/visits'
 import { todayISO, addDays } from '$lib/utils/dates'
-
-function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
-  const R = 6371
-  const dLat = (lat2 - lat1) * Math.PI / 180
-  const dLng = (lng2 - lng1) * Math.PI / 180
-  const a = Math.sin(dLat/2) ** 2 +
-    Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-    Math.sin(dLng/2) ** 2
-  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
-}
+import { kmBetween } from '$lib/utils/geo'
 
 export const load: PageServerLoad = async ({ locals, url }) => {
   const today = todayISO()
@@ -65,7 +56,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
       const { lat, lng } = v.properties
       if (!lat || !lng) return []
       const distanceKm = centerLat && centerLng
-        ? Math.round(haversineKm(centerLat, centerLng, lat, lng) * 10) / 10
+        ? Math.round(kmBetween(centerLat, centerLng, lat, lng) * 10) / 10
         : null
       return [{ ...v, distanceKm }]
     })

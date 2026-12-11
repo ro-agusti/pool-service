@@ -43,7 +43,7 @@ export const actions: Actions = {
     const pool_volume_litres = form.get('pool_volume_litres') ? Number(form.get('pool_volume_litres')) : null
     const notes              = form.get('notes') as string | null
 
-    if (!address?.trim()) return fail(400, { error: 'Address is required', address, suburb, state, postcode, pool_type, notes })
+    if (!address?.trim()) return fail(400, { error: 'Address is required', address, suburb, state, postcode, pool_type, pool_volume_litres, notes })
 
     const fullAddress = `${address}, ${suburb} ${state} ${postcode}, Australia`
     const coords = await geocodeAddress(fullAddress)
@@ -61,7 +61,7 @@ export const actions: Actions = {
       })
       .eq('id', params.propertyId)
 
-    if (err) return fail(400, { error: err.message, address, suburb, state, postcode, pool_type, notes })
+    if (err) return fail(400, { error: err.message, address, suburb, state, postcode, pool_type, pool_volume_litres, notes })
 
     throw redirect(303, `/customers/${params.id}/properties/${params.propertyId}`)
   }

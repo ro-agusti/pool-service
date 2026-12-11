@@ -4,6 +4,9 @@
   import type { PageData } from './$types'
   import { page } from '$app/state'
   import { addDays } from '$lib/utils/dates'
+  import StatusBadge from '$lib/components/StatusBadge.svelte'
+  import { formatTime } from '$lib/utils/format'
+  import { WEEKDAYS_SHORT } from '$lib/constants'
 
   let { data }: { data: PageData } = $props()
   let { visits, route, routeVisits, selectedDate, today, googleMapsKey, backlog, weekDates } = $derived(data)
@@ -45,14 +48,6 @@
 
   function getVisit(rv: any): any {
     return rv.visits ?? null
-  }
-
-  function formatTime(t: string | null): string {
-    if (!t) return ''
-    const [h, m] = t.slice(0, 5).split(':').map(Number)
-    const ampm = h < 12 ? 'AM' : 'PM'
-    const h12 = h === 0 ? 12 : h > 12 ? h - 12 : h
-    return `${h12}:${String(m).padStart(2, '0')} ${ampm}`
   }
 
   function formatDate(dateStr: string): string {
@@ -304,7 +299,7 @@
     </div>
     <div class="grid grid-cols-7 px-2 py-2">
       {#each weekDates as wd, i}
-        {@const days = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun']}
+        {@const days = WEEKDAYS_SHORT}
         <a href="/route?date={wd.date}"
           class="flex flex-col items-center gap-1 py-1.5 rounded-lg transition-colors
             {wd.date === selectedDate ? 'bg-primary' : 'hover:bg-surface'}">
@@ -465,13 +460,7 @@
                   {/if}
                 </div>
               </div>
-              <span class="text-xs px-2 py-0.5 rounded-full border flex-shrink-0 capitalize
-                {visit.status === 'completed' ? 'bg-green-50 text-green-600 border-green-200' :
-                 visit.status === 'in_progress' ? 'bg-amber-50 text-amber-600 border-amber-200' :
-                 visit.status === 'skipped' ? 'bg-slate-100 text-slate-500 border-slate-200' :
-                 'bg-blue-50 text-blue-600 border-blue-200'}">
-                {visit.status.replace('_', ' ')}
-              </span>
+              <StatusBadge status={visit.status} />
             </div>
 
             <div class="flex gap-2 pt-2 border-t border-border">

@@ -3,6 +3,8 @@
   import { enhance } from '$app/forms'
   import { onMount } from 'svelte'
   import type { PageData } from './$types'
+  import { WEEKDAYS_SHORT } from '$lib/constants'
+  import { kmBetween } from '$lib/utils/geo'
   
 
   let { data }: { data: PageData } = $props()
@@ -28,7 +30,7 @@
     '#EF4444', '#EC4899', '#14B8A6', '#F97316',
   ]
 
-  const dayLabels = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun']
+  const dayLabels = WEEKDAYS_SHORT
 
   let techColorMap = $derived(
     Object.fromEntries(
@@ -112,15 +114,6 @@
   })
 
   // Run auto-assign algorithm server-side
-function haversine(lat1: number, lng1: number, lat2: number, lng2: number): number {
-  const R = 6371
-  const dLat = (lat2 - lat1) * Math.PI / 180
-  const dLng = (lng2 - lng1) * Math.PI / 180
-  const a = Math.sin(dLat/2) ** 2 +
-    Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLng/2) ** 2
-  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
-}
-
 function computeAutoAssign() {
   computing = true
   assignments = []
@@ -157,7 +150,7 @@ return eligA - eligB
       const ranked = eligible
         .map((t: any) => ({
           ...t,
-          dist: haversine(prop.lat, prop.lng, t.lat, t.lng),
+          dist: kmBetween(prop.lat, prop.lng, t.lat, t.lng),
           load: loadMap[t.id] ?? 0
         }))
         .sort((a: any, b: any) => {

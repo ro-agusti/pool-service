@@ -2,6 +2,7 @@
   import { enhance } from '$app/forms'
   import { page } from '$app/state'
   import type { PageData } from './$types'
+  import { WEEKDAYS_SHORT } from '$lib/constants'
 
   let { data }: { data: PageData } = $props()
   let { customer, properties } = $derived(data)
@@ -104,7 +105,7 @@
     <div class="flex items-center gap-2 flex-wrap">
       <span class="text-xs text-muted capitalize">{property.active_plan.recurrence}</span>
       <span class="text-xs text-muted">·</span>
-      <span class="text-xs text-muted">{['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][property.active_plan.preferred_day_of_week]}</span>
+      <span class="text-xs text-muted">{WEEKDAYS_SHORT[property.active_plan.preferred_day_of_week]}</span>
       {#if property.active_plan.technician_name}
         <span class="text-xs text-muted">· 👤 {property.active_plan.technician_name}</span>
       {/if}

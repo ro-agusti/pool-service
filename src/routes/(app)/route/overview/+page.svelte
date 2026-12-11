@@ -2,6 +2,8 @@
   import { onMount } from 'svelte'
   import type { PageData } from './$types'
   import { addDays } from '$lib/utils/dates'
+  import StatusBadge from '$lib/components/StatusBadge.svelte'
+  import { WEEKDAYS_SHORT } from '$lib/constants'
 
   let { data }: { data: PageData } = $props()
   let { visits, technicians, selectedDate, today, weekDates, googleMapsKey } = $derived(data)
@@ -127,7 +129,7 @@
     </div>
     <div class="grid grid-cols-7 px-2 py-2">
       {#each weekDates as wd, i}
-        {@const days = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun']}
+        {@const days = WEEKDAYS_SHORT}
         <a href="/route/overview?date={wd.date}"
           class="flex flex-col items-center gap-1 py-1.5 rounded-lg transition-colors
             {wd.date === selectedDate ? 'bg-primary' : 'hover:bg-surface'}">
@@ -185,13 +187,7 @@
                   <p class="text-sm font-medium text-text truncate">{v.properties?.customers?.name ?? '—'}</p>
                   <p class="text-xs text-muted truncate">{v.properties?.address}{#if v.properties?.suburb}, {v.properties.suburb}{/if}</p>
                 </div>
-                <span class="text-xs px-2 py-0.5 rounded-full border flex-shrink-0 capitalize
-                  {v.status === 'completed' ? 'bg-green-50 text-green-600 border-green-200' :
-                   v.status === 'in_progress' ? 'bg-amber-50 text-amber-600 border-amber-200' :
-                   v.status === 'skipped' ? 'bg-slate-100 text-slate-500 border-slate-200' :
-                   'bg-blue-50 text-blue-600 border-blue-200'}">
-                  {v.status.replace('_', ' ')}
-                </span>
+                <StatusBadge status={v.status} />
               </a>
             {/each}
           </div>

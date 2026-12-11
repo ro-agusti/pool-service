@@ -4,6 +4,9 @@
   import { goto } from '$app/navigation'
   import type { PageData } from './$types'
   import { daysInMonth, addDays, dayOfWeek } from '$lib/utils/dates'
+  import StatusBadge from '$lib/components/StatusBadge.svelte'
+  import { formatTime, formatRecurrence } from '$lib/utils/format'
+  import { WEEKDAYS_SHORT } from '$lib/constants'
 
   let { data }: { data: PageData } = $props()
   let { visits, backlog, selectedDate, today, weekDates, weeklyCoverage, monthMap, monthYear, technicians } = $derived(data)
@@ -15,34 +18,8 @@
   let skipVisitId = $state<string | null>(null)
   let skipReason = $state('')
 
-  const days = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun']
+  const days = WEEKDAYS_SHORT
   const monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December']
-
-  const statusColors: Record<string, string> = {
-    pending:     'bg-blue-50 text-blue-600 border-blue-200',
-    in_progress: 'bg-amber-50 text-amber-600 border-amber-200',
-    completed:   'bg-green-50 text-green-600 border-green-200',
-    skipped:     'bg-slate-100 text-slate-500 border-slate-200',
-    cancelled:   'bg-red-50 text-red-400 border-red-200',
-  }
-
-  function formatTime(t: string | null): string {
-    if (!t) return ''
-    const [h, m] = t.slice(0, 5).split(':').map(Number)
-    const ampm = h < 12 ? 'AM' : 'PM'
-    const h12 = h === 0 ? 12 : h > 12 ? h - 12 : h
-    return `${h12}:${String(m).padStart(2, '0')} ${ampm}`
-  }
-
-  function formatRecurrence(plan: any): string {
-    if (!plan) return ''
-    const dayNames = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday']
-    const day = dayNames[plan.preferred_day_of_week]
-    if (plan.recurrence === 'weekly') return `Every ${day}`
-    if (plan.recurrence === 'fortnightly') return `Every 2nd ${day}`
-    if (plan.recurrence === 'monthly') return `Monthly on ${day}s`
-    return ''
-  }
 
   function formatDate(dateStr: string): string {
     if (dateStr === today) return 'Today'
@@ -205,9 +182,7 @@
                   {#if visit.skip_reason}· {visit.skip_reason}{/if}
                 </p>
               </div>
-              <span class="text-xs px-2 py-0.5 rounded-full border capitalize flex-shrink-0 {statusColors[visit.status]}">
-                {visit.status}
-              </span>
+              <StatusBadge status={visit.status} />
             </div>
           </div>
         {/each}
@@ -281,9 +256,7 @@
               {#if visit.technician_name}<p class="text-xs text-muted mt-0.5">👤 {visit.technician_name}</p>{/if}
               {#if visit.scheduled_time}<p class="text-xs text-muted mt-0.5">{formatTime(visit.scheduled_time)}</p>{/if}
             </div>
-            <span class="text-xs px-2 py-0.5 rounded-full border flex-shrink-0 capitalize {statusColors[visit.status]}">
-              {visit.status.replace('_', ' ')}
-            </span>
+            <StatusBadge status={visit.status} />
           </a>
         {/each}
       </div>
@@ -348,7 +321,7 @@
                     {#if visit.scheduled_time}<p class="text-xs text-muted mt-1">{formatTime(visit.scheduled_time)}</p>{/if}
                   </div>
                   <div class="flex flex-col items-end gap-1 flex-shrink-0">
-                    <span class="text-xs px-2 py-0.5 rounded-full border capitalize {statusColors[visit.status]}">{visit.status.replace('_', ' ')}</span>
+                    <StatusBadge status={visit.status} />
                     {#if visit.invoices?.[0]}
                       <span class="text-xs px-2 py-0.5 rounded-full border capitalize {visit.invoices[0].status === 'paid' ? 'bg-green-50 text-green-600 border-green-200' : 'bg-amber-50 text-amber-600 border-amber-200'}">
                         $ {visit.invoices[0].status}
@@ -368,7 +341,7 @@
                     {#if visit.scheduled_time}<p class="text-xs text-muted mt-1">{formatTime(visit.scheduled_time)}</p>{/if}
                   </div>
                   <div class="flex flex-col items-end gap-1 flex-shrink-0">
-                    <span class="text-xs px-2 py-0.5 rounded-full border capitalize {statusColors[visit.status]}">{visit.status.replace('_', ' ')}</span>
+                    <StatusBadge status={visit.status} />
                     {#if visit.invoices?.[0]}
                       <span class="text-xs px-2 py-0.5 rounded-full border capitalize {visit.invoices[0].status === 'paid' ? 'bg-green-50 text-green-600 border-green-200' : 'bg-amber-50 text-amber-600 border-amber-200'}">
                         $ {visit.invoices[0].status}
@@ -488,7 +461,7 @@
                 </p>
               </div>
               <div class="flex items-center gap-1 flex-shrink-0">
-                <span class="text-xs px-2 py-0.5 rounded-full border capitalize {statusColors[visit.status]}">{visit.status}</span>
+                <StatusBadge status={visit.status} />
                 <form method="POST" action="?/moveToDay" use:enhance={() => {
                   return async ({ update }) => { await update() }
                 }}>

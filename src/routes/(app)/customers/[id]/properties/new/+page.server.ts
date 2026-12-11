@@ -35,7 +35,7 @@ export const actions: Actions = {
     const pool_volume_litres = form.get('pool_volume_litres') ? Number(form.get('pool_volume_litres')) : null
     const notes    = form.get('notes') as string | null
 
-    if (!address?.trim()) return fail(400, { error: 'Address is required', address, suburb, state, postcode, pool_type, notes })
+    if (!address?.trim()) return fail(400, { error: 'Address is required', address, suburb, state, postcode, pool_type, pool_volume_litres, notes })
 
     // Geocode the full address
     const fullAddress = `${address}, ${suburb} ${state} ${postcode}, Australia`
@@ -61,7 +61,7 @@ export const actions: Actions = {
       .select('id')
       .single()
 
-    if (error) return fail(400, { error: error.message, address, suburb, state, postcode, pool_type, notes })
+    if (error) return fail(400, { error: error.message, address, suburb, state, postcode, pool_type, pool_volume_litres, notes })
 
     throw redirect(303, `/customers/${params.id}`)
   }
