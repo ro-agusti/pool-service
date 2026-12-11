@@ -1,6 +1,7 @@
 <script lang="ts">
   import { enhance } from '$app/forms'
   import type { PageData } from './$types'
+import { onMount } from 'svelte'
 
   let { data, form }: { data: PageData; form: any } = $props()
   let { visit, orgSettings, invoice, lines, total, fromCustomer, xeroConnected } = $derived(data)
@@ -8,11 +9,10 @@
   let generating = $state(false)
   let syncing = $state(false)
 
-  const xeroSuccess = $derived(
-    typeof window !== 'undefined'
-      ? new URLSearchParams(window.location.search).get('xeroSuccess') === '1'
-      : false
-  )
+  let xeroSuccess = $state(false)
+onMount(() => {
+  xeroSuccess = new URLSearchParams(window.location.search).get('xeroSuccess') === '1'
+})
 
   function formatDate(d: string) {
     return new Date(d + 'T00:00:00').toLocaleDateString('en-AU', {
@@ -128,17 +128,17 @@
     }
   }
 
-  function mailtoLink() {
-    const email = visit.properties?.customers?.email ?? ''
-    const subject = encodeURIComponent(`Invoice${invoice?.invoice_number ? ' #' + invoice.invoice_number : ''} — ${formatDate(visit.scheduled_date)}`)
-    const body = encodeURIComponent(
-      `Hi ${visit.properties?.customers?.name ?? ''},\n\nPlease find your invoice for the pool service on ${formatDate(visit.scheduled_date)}.\n\nTotal: $${total.toFixed(2)}\n\nThank you,\n${orgSettings?.business_name ?? ''}`
-    )
-    return `mailto:${email}?subject=${subject}&body=${body}`
-  }
+  const mailto = $derived((() => {
+  const email = visit.properties?.customers?.email ?? ''
+  const subject = encodeURIComponent(`Invoice${invoice?.invoice_number ? ' #' + invoice.invoice_number : ''} — ${formatDate(visit.scheduled_date)}`)
+  const body = encodeURIComponent(
+    `Hi ${visit.properties?.customers?.name ?? ''},\n\nPlease find your invoice for the pool service on ${formatDate(visit.scheduled_date)}.\n\nTotal: $${total.toFixed(2)}\n\nThank you,\n${orgSettings?.business_name ?? ''}`
+  )
+  return `mailto:${email}?subject=${subject}&body=${body}`
+})())
 </script>
 
-<div class="max-w-2xl">
+<div>
   <div class="mb-6">
     <a href={fromCustomer ? `/customers/${fromCustomer}` : `/visits/${visit.id}`}
       class="text-sm text-muted hover:text-text transition-colors">
@@ -221,7 +221,7 @@
     </div>
     <a
       href="https://go.xero.com/AccountsReceivable/View.aspx?InvoiceID={invoice.xero_invoice_id}"
-      target="_blank"
+      
       rel="noopener noreferrer"
       class="text-xs text-[#0891B2] underline hover:text-[#13B5EA] transition-colors"
     >
@@ -293,7 +293,8 @@
         </button>
 
         {#if visit.properties?.customers?.email}
-          <a href={mailtoLink()}
+          <a href={mailto}
+          rel="noopener"
             class="w-full flex items-center justify-center gap-2 py-3 border border-border text-sm font-medium text-text rounded-xl hover:bg-surface transition-colors">
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
             Send by email
