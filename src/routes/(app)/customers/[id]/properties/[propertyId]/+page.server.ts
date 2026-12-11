@@ -20,14 +20,14 @@ export const load: PageServerLoad = async ({ locals, params }) => {
     .order('created_at')
 
   // Get technician names for all plans
-  const techIds = [...new Set((plansRaw ?? []).map((p: any) => p.technician_id).filter(Boolean))]
-  let techMap: Record<string, string> = {}
+  const techIds = [...new Set((plansRaw ?? []).map((p) => p.technician_id).filter(Boolean))]
+  let techMap: Record<string, string | null> = {}
   if (techIds.length > 0) {
     const { data: techs } = await admin.from('users').select('id, name').in('id', techIds as string[])
-    techMap = Object.fromEntries((techs ?? []).map((t: any) => [t.id, t.name]))
+    techMap = Object.fromEntries((techs ?? []).map((t) => [t.id, t.name]))
   }
 
-  const plans = (plansRaw ?? []).map((p: any) => ({
+  const plans = (plansRaw ?? []).map((p) => ({
     ...p,
     technician_name: techMap[p.technician_id] ?? null
   }))
@@ -51,14 +51,14 @@ export const load: PageServerLoad = async ({ locals, params }) => {
     .order('scheduled_date', { ascending: false })
     .limit(20)
 
-  const visitIds = (visitHistory ?? []).map((v: any) => v.id)
+  const visitIds = (visitHistory ?? []).map((v) => v.id)
   let checklistIds = new Set<string>()
   if (visitIds.length > 0) {
     const { data: checklists } = await locals.supabase
       .from('visit_checklists')
       .select('visit_id')
       .in('visit_id', visitIds)
-    checklistIds = new Set((checklists ?? []).map((c: any) => c.visit_id))
+    checklistIds = new Set((checklists ?? []).map((c) => c.visit_id))
   }
 
   return {
@@ -66,7 +66,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
     customer: property.customers,
     plans,
     nextVisit: nextVisit ?? null,
-    visitHistory: (visitHistory ?? []).map((v: any) => ({
+    visitHistory: (visitHistory ?? []).map((v) => ({
       ...v,
       hasChecklist: checklistIds.has(v.id),
       invoiceStatus: v.invoices?.[0]?.status ?? null

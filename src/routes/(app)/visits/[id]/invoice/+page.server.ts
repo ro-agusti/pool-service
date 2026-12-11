@@ -1,7 +1,7 @@
 import { error, redirect, fail } from '@sveltejs/kit';
-import { XERO_CLIENT_ID, XERO_CLIENT_SECRET } from '$env/static/private';
 import type { PageServerLoad, Actions } from './$types';
 import { supabaseAdmin as admin } from '$lib/server/supabase-admin';
+import { getXeroToken } from '$lib/server/xero';
 import type { InvoiceLine, Tables } from '$lib/database';
 
 export const load: PageServerLoad = async ({ locals, params, url }) => {
@@ -116,61 +116,6 @@ function buildInvoiceLines(
 	return [...serviceLines, ...chemicalLines];
 }
 
-async function getValidXeroToken(
-	admin: any,
-	orgId: string
-): Promise<{ token: string; tenantId: string } | null> {
-	const { data } = await admin
-		.from('integrations')
-		.select('tenant_id, access_token, refresh_token, token_expires_at')
-		.eq('org_id', orgId)
-		.eq('provider', 'xero')
-		.maybeSingle();
-
-	if (!data) return null;
-
-	const expiresAt = new Date(data.token_expires_at).getTime();
-	const needsRefresh = expiresAt < Date.now() + 60_000;
-
-	if (!needsRefresh) {
-		return { token: data.access_token, tenantId: data.tenant_id };
-	}
-
-	// Refresh the token
-	const res = await fetch('https://identity.xero.com/connect/token', {
-		method: 'POST',
-		headers: {
-			'Content-Type': 'application/x-www-form-urlencoded',
-			Authorization: `Basic ${btoa(`${XERO_CLIENT_ID}:${XERO_CLIENT_SECRET}`)}`
-		},
-		body: new URLSearchParams({
-			grant_type: 'refresh_token',
-			refresh_token: data.refresh_token
-		})
-	});
-
-	if (!res.ok) return null;
-
-	const tokens = (await res.json()) as {
-		access_token: string;
-		refresh_token: string;
-		expires_in: number;
-	};
-	const newExpiry = new Date(Date.now() + tokens.expires_in * 1000).toISOString();
-
-	await admin
-		.from('integrations')
-		.update({
-			access_token: tokens.access_token,
-			refresh_token: tokens.refresh_token,
-			token_expires_at: newExpiry
-		})
-		.eq('org_id', orgId)
-		.eq('provider', 'xero');
-
-	return { token: tokens.access_token, tenantId: data.tenant_id };
-}
-
 // ── Actions ───────────────────────────────────────────────────────────────────
 
 export const actions: Actions = {
@@ -248,7 +193,7 @@ export const actions: Actions = {
 
   // Si tiene xero_invoice_id, actualizar en Xero también
   if (invoice?.xero_invoice_id) {
-    const auth = await getValidXeroToken(admin, locals.user!.org_id)
+    const auth = await getXeroToken(locals.user!.org_id)
 
     if (auth) {
       const res = await fetch(`https://api.xero.com/api.xro/2.0/Invoices/${invoice.xero_invoice_id}`, {
@@ -300,10 +245,10 @@ export const actions: Actions = {
 
 		if (!visit) return fail(404, { xeroError: 'Visit not found' });
 
-		const customer = (visit.properties as any)?.customers;
+		const customer = visit.properties?.customers;
 
 		// 3. Get valid Xero token
-		const auth = await getValidXeroToken(admin, locals.user!.org_id);
+		const auth = await getXeroToken(locals.user!.org_id);
 		if (!auth) return fail(400, { xeroError: 'Xero not connected. Go to Settings → Integrations.' });
 
 		// Helper: xero fetch that always requests JSON
@@ -387,7 +332,7 @@ export const actions: Actions = {
 					DueDate: dueDateStr,
 					Status: 'DRAFT',
 					//LineAmountTypes: 'EXCLUSIVE',
-					LineItems: lines.map((l: any) => ({
+					LineItems: lines.map((l) => ({
 						Description: l.name,
 						Quantity: l.qty,
 						UnitAmount: l.unit_price,

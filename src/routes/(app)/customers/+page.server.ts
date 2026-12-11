@@ -1,76 +1,31 @@
 // src/routes/(app)/customers/+page.server.ts
 import { fail } from '@sveltejs/kit'
-import { XERO_CLIENT_ID, XERO_CLIENT_SECRET } from '$env/static/private'
 import type { PageServerLoad, Actions } from './$types'
 import { supabaseAdmin as admin } from '$lib/server/supabase-admin'
-
-// ── Xero token helper ─────────────────────────────────────────────────────────
-
-async function getValidXeroToken(
-  admin: any,
-  orgId: string
-): Promise<{ token: string; tenantId: string } | null> {
-  const { data } = await admin
-    .from('integrations')
-    .select('tenant_id, access_token, refresh_token, token_expires_at')
-    .eq('org_id', orgId)
-    .eq('provider', 'xero')
-    .maybeSingle()
-
-  if (!data) return null
-
-  const needsRefresh = new Date(data.token_expires_at).getTime() < Date.now() + 60_000
-  if (!needsRefresh) return { token: data.access_token, tenantId: data.tenant_id }
-
-  const res = await fetch('https://identity.xero.com/connect/token', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/x-www-form-urlencoded',
-      Authorization: `Basic ${btoa(`${XERO_CLIENT_ID}:${XERO_CLIENT_SECRET}`)}`
-    },
-    body: new URLSearchParams({
-      grant_type: 'refresh_token',
-      refresh_token: data.refresh_token
-    })
-  })
-
-  if (!res.ok) return null
-
-  const tokens = await res.json() as { access_token: string; refresh_token: string; expires_in: number }
-  const newExpiry = new Date(Date.now() + tokens.expires_in * 1000).toISOString()
-
-  await admin
-    .from('integrations')
-    .update({ access_token: tokens.access_token, refresh_token: tokens.refresh_token, token_expires_at: newExpiry })
-    .eq('org_id', orgId)
-    .eq('provider', 'xero')
-
-  return { token: tokens.access_token, tenantId: data.tenant_id }
-}
+import { getXeroToken } from '$lib/server/xero'
 
 // ── Load ──────────────────────────────────────────────────────────────────────
+
+/** The fields we read from Xero's GET /Contacts response. */
+interface XeroContact {
+  ContactID: string
+  Name: string
+  EmailAddress?: string
+  Phones?: { PhoneType: string; PhoneNumber?: string }[]
+}
 
 export const load: PageServerLoad = async ({ locals, url }) => {
   const search = url.searchParams.get('search') ?? ''
   const isAdmin = locals.user?.role === 'admin'
 
-  let customers: any[] = []
-
-  if (isAdmin) {
-    let query = locals.supabase
-      .from('customers')
-      .select('id, name, email, phone, created_at, xero_contact_id')
-      .order('name')
-    if (search) query = query.ilike('name', `%${search}%`)
-    const { data } = await query
-    customers = data ?? []
-  } else {
+  if (!isAdmin) {
+    // Technicians only see customers they have visits for
     const { data: visits } = await locals.supabase
       .from('visits')
       .select('properties(customer_id)')
       .eq('technician_id', locals.user!.id)
     const customerIds = [...new Set(
-      (visits ?? []).map((v: any) => v.properties?.customer_id).filter(Boolean)
+      (visits ?? []).map((v) => v.properties?.customer_id).filter(Boolean)
     )]
     if (customerIds.length === 0) return { customers: [], search, newXeroContacts: [] }
     let query = locals.supabase
@@ -80,15 +35,22 @@ export const load: PageServerLoad = async ({ locals, url }) => {
       .order('name')
     if (search) query = query.ilike('name', `%${search}%`)
     const { data } = await query
-    customers = data ?? []
-    return { customers, search, newXeroContacts: [] }
+    return { customers: data ?? [], search, newXeroContacts: [] }
   }
+
+  let customersQuery = locals.supabase
+    .from('customers')
+    .select('id, name, email, phone, created_at, xero_contact_id')
+    .order('name')
+  if (search) customersQuery = customersQuery.ilike('name', `%${search}%`)
+  const { data: customersData } = await customersQuery
+  const customers = customersData ?? []
 
   // ── Poll Xero for new contacts (admin only) ───────────────────────────────
   let newXeroContacts: Array<{ xeroId: string; name: string; email: string | null; phone: string | null }> = []
 
   try {
-    const auth = await getValidXeroToken(admin, locals.user!.org_id)
+    const auth = await getXeroToken(locals.user!.org_id)
 
     if (auth) {
       // Fetch Xero contacts that are customers
@@ -105,19 +67,19 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 
       if (res.ok) {
         const data = await res.json()
-        const xeroContacts: any[] = data.Contacts ?? []
+        const xeroContacts: XeroContact[] = data.Contacts ?? []
 
         // Get all xero_contact_ids already linked in ClearWave
-        const linkedIds = new Set(customers.map((c: any) => c.xero_contact_id).filter(Boolean))
+        const linkedIds = new Set(customers.map((c) => c.xero_contact_id).filter(Boolean))
 
         // Find contacts in Xero not yet in ClearWave
         newXeroContacts = xeroContacts
-          .filter((c: any) => !linkedIds.has(c.ContactID))
-          .map((c: any) => ({
+          .filter((c) => !linkedIds.has(c.ContactID))
+          .map((c) => ({
             xeroId: c.ContactID,
             name: c.Name,
             email: c.EmailAddress || null,
-            phone: c.Phones?.find((p: any) => p.PhoneType === 'MOBILE')?.PhoneNumber || null
+            phone: c.Phones?.find((p) => p.PhoneType === 'MOBILE')?.PhoneNumber || null
           }))
           .slice(0, 50) // cap at 50 to avoid huge lists
       }

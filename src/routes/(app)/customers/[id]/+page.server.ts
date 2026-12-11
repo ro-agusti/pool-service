@@ -1,4 +1,5 @@
 import { error, redirect } from '@sveltejs/kit'
+import type { QueryData } from '@supabase/supabase-js'
 import type { Actions, PageServerLoad } from './$types'
 import { supabaseAdmin as admin } from '$lib/server/supabase-admin'
 
@@ -13,46 +14,42 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 
   const isAdmin = locals.user?.role === 'admin'
 
-  let properties: any[] = []
+  const propertiesQuery = locals.supabase
+    .from('properties')
+    .select('id, address, suburb, state, postcode, pool_type, pool_volume_litres, service_plans(id, active, recurrence, preferred_day_of_week, technician_id)')
+    .eq('customer_id', params.id)
+    .order('address')
+  let properties: QueryData<typeof propertiesQuery> = []
 
   if (isAdmin) {
-    const { data } = await locals.supabase
-      .from('properties')
-      .select('id, address, suburb, state, postcode, pool_type, pool_volume_litres, service_plans(id, active, recurrence, preferred_day_of_week, technician_id)')
-      .eq('customer_id', params.id)
-      .order('address')
+    const { data } = await propertiesQuery
     properties = data ?? []
   } else {
     const { data: visits } = await locals.supabase
       .from('visits')
       .select('property_id')
       .eq('technician_id', locals.user!.id)
-    const propertyIds = [...new Set((visits ?? []).map((v: any) => v.property_id).filter(Boolean))]
+    const propertyIds = [...new Set((visits ?? []).map((v) => v.property_id).filter(Boolean))]
     if (propertyIds.length > 0) {
-      const { data } = await locals.supabase
-        .from('properties')
-        .select('id, address, suburb, state, postcode, pool_type, pool_volume_litres, service_plans(id, active, recurrence, preferred_day_of_week, technician_id)')
-        .eq('customer_id', params.id)
-        .in('id', propertyIds)
-        .order('address')
+      const { data } = await propertiesQuery.in('id', propertyIds)
       properties = data ?? []
     }
   }
 
   // Get technician names for active plans
   const activeTechIds = [...new Set(
-    properties.flatMap((p: any) =>
-      (p.service_plans ?? []).filter((sp: any) => sp.active).map((sp: any) => sp.technician_id)
+    properties.flatMap((p) =>
+      (p.service_plans ?? []).filter((sp) => sp.active).map((sp) => sp.technician_id)
     ).filter(Boolean)
   )]
-  let techMap: Record<string, string> = {}
+  let techMap: Record<string, string | null> = {}
   if (activeTechIds.length > 0) {
     const { data: techs } = await admin.from('users').select('id, name').in('id', activeTechIds as string[])
-    techMap = Object.fromEntries((techs ?? []).map((t: any) => [t.id, t.name]))
+    techMap = Object.fromEntries((techs ?? []).map((t) => [t.id, t.name]))
   }
 
-  const propertiesWithPlan = properties.map((p: any) => {
-    const activePlan = (p.service_plans ?? []).find((sp: any) => sp.active) ?? null
+  const propertiesWithPlan = properties.map((p) => {
+    const activePlan = (p.service_plans ?? []).find((sp) => sp.active) ?? null
     return {
       ...p,
       active_plan: activePlan ? { ...activePlan, technician_name: techMap[activePlan.technician_id] ?? null } : null,
@@ -61,23 +58,22 @@ export const load: PageServerLoad = async ({ locals, params }) => {
   })
 
   // Invoices for all properties of this customer
-  const propertyIds = propertiesWithPlan.map((p: any) => p.id)
-  let invoices: any[] = []
-  if (propertyIds.length > 0) {
-    const { data } = await admin
-      .from('invoices')
-      .select(`
-        id, invoice_number, status, due_date, paid_at,
-        visits ( id, scheduled_date, property_id,
-          properties ( address, suburb )
-        )
-      `)
-      .eq('org_id', locals.user!.org_id)
-      .order('id', { ascending: false })
-    invoices = (data ?? []).filter((inv: any) => propertyIds.includes(inv.visits?.property_id))
-  }
+  const propertyIds = propertiesWithPlan.map((p) => p.id)
+  const { data: invoices } = propertyIds.length > 0
+    ? await admin
+        .from('invoices')
+        .select(`
+          id, invoice_number, status, due_date, paid_at,
+          visits!inner ( id, scheduled_date, property_id,
+            properties ( address, suburb )
+          )
+        `)
+        .eq('org_id', locals.user!.org_id)
+        .in('visits.property_id', propertyIds)
+        .order('id', { ascending: false })
+    : { data: [] }
 
-  return { customer, properties: propertiesWithPlan, invoices }
+  return { customer, properties: propertiesWithPlan, invoices: invoices ?? [] }
 }
 
 export const actions: Actions = {

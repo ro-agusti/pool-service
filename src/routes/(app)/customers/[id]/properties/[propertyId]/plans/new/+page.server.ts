@@ -30,13 +30,13 @@ export const load: PageServerLoad = async ({ locals, params }) => {
     .eq('active', true)
 
   // Sort by distance to property if property has coordinates
-  const technicians = (rawTechs ?? []).map((t: any) => {
+  const technicians = (rawTechs ?? []).map((t) => {
     let distanceKm: number | null = null
     if (property?.lat && property?.lng && t.lat && t.lng) {
       distanceKm = Math.round(haversine(property.lat, property.lng, t.lat, t.lng))
     }
     return { ...t, distanceKm }
-  }).sort((a: any, b: any) => {
+  }).sort((a, b) => {
     if (a.distanceKm === null) return 1
     if (b.distanceKm === null) return -1
     return a.distanceKm - b.distanceKm

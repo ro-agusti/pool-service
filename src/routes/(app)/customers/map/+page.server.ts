@@ -34,26 +34,26 @@ function autoAssign(
 	currentTechId: string;
 	reason: string;
 }> {
-	const activeTechs = technicians.filter((t: any) => t.lat && t.lng);
+	const activeTechs = technicians.filter((t) => t.lat && t.lng);
 	if (activeTechs.length === 0) return [];
 
-	const activeIds = new Set(activeTechs.map((t: any) => t.id));
-	const propertiesWithPlan = properties.filter((p: any) => p.active_plan && p.lat && p.lng);
+	const activeIds = new Set(activeTechs.map((t) => t.id));
+	const propertiesWithPlan = properties.filter((p) => p.active_plan && p.lat && p.lng);
 	const loadCap = Math.ceil(propertiesWithPlan.length / activeTechs.length)
 	const loadMap: Record<string, number> = Object.fromEntries(
-		activeTechs.map((t: any) => [t.id, 0])
+		activeTechs.map((t) => [t.id, 0])
 	);
 
 	const assignments: any[] = [];
 
 	// Hardest to assign first (fewest eligible techs)
-	const sorted = [...propertiesWithPlan].sort((a: any, b: any) => {
+	const sorted = [...propertiesWithPlan].sort((a, b) => {
 		const dowA = a.active_plan.preferred_day_of_week;
 		const dowB = b.active_plan.preferred_day_of_week;
-		const eligA = activeTechs.filter((t: any) =>
+		const eligA = activeTechs.filter((t) =>
 			(t.working_days ?? [1, 2, 3, 4, 5]).includes(dowA)
 		).length;
-		const eligB = activeTechs.filter((t: any) =>
+		const eligB = activeTechs.filter((t) =>
 			(t.working_days ?? [1, 2, 3, 4, 5]).includes(dowB)
 		).length;
 		return eligA - eligB;
@@ -63,19 +63,19 @@ function autoAssign(
 		const dow = prop.active_plan.preferred_day_of_week;
 		const currentTechId = prop.active_plan.technician_id ?? null;
 
-		const eligible = activeTechs.filter((t: any) =>
+		const eligible = activeTechs.filter((t) =>
 			(t.working_days ?? [1, 2, 3, 4, 5]).includes(dow)
 		);
 
 		if (eligible.length === 0) continue;
 
 		const ranked = eligible
-			.map((t: any) => ({
+			.map((t) => ({
 				...t,
 				dist: haversine(prop.lat, prop.lng, t.lat, t.lng),
 				load: loadMap[t.id] ?? 0
 			}))
-			.sort((a: any, b: any) => {
+			.sort((a, b) => {
 				// Primary: least loaded first
 				if (a.load !== b.load) return a.load - b.load;
 				// Secondary: closest
@@ -128,10 +128,10 @@ export const load: PageServerLoad = async ({ locals }) => {
 		.eq('active', true)
 		.order('name');
 
-	const technicianMap = Object.fromEntries((technicians ?? []).map((t: any) => [t.id, t.name]));
+	const technicianMap = Object.fromEntries((technicians ?? []).map((t) => [t.id, t.name]));
 
-	const propertiesWithPlan = (properties ?? []).map((p: any) => {
-		const activePlan = (p.service_plans ?? []).find((sp: any) => sp.active) ?? null;
+	const propertiesWithPlan = (properties ?? []).map((p) => {
+		const activePlan = (p.service_plans ?? []).find((sp) => sp.active) ?? null;
 		return {
 			...p,
 			active_plan: activePlan,
@@ -197,18 +197,18 @@ export const actions: Actions = {
 //   const propertiesRaw  = JSON.parse(form.get('properties') as string)
 //   const techniciansRaw = JSON.parse(form.get('technicians') as string)
 
-//   console.log('Technicians received:', techniciansRaw.map((t: any) => ({ name: t.name, lat: t.lat, lng: t.lng })))
+//   console.log('Technicians received:', techniciansRaw.map((t) => ({ name: t.name, lat: t.lat, lng: t.lng })))
 //   console.log('Total properties:', propertiesRaw.length)
 
 //   const assignments = autoAssign(propertiesRaw, techniciansRaw)
   
 //   // ← AGREGAR ACÁ
 //   console.log('Matias assignments:', assignments
-//     .filter((a: any) => a.technicianId === '6de9e18a-0a0e-474b-89c5-2f1867e42c71')
-//     .map((a: any) => ({ currentTechId: a.currentTechId, technicianId: a.technicianId, same: a.currentTechId === a.technicianId }))
+//     .filter((a) => a.technicianId === '6de9e18a-0a0e-474b-89c5-2f1867e42c71')
+//     .map((a) => ({ currentTechId: a.currentTechId, technicianId: a.technicianId, same: a.currentTechId === a.technicianId }))
 //   )
 
-//   console.log('Assignments:', assignments.map((a: any) => ({ tech: a.technicianId, prop: a.propertyId })))
+//   console.log('Assignments:', assignments.map((a) => ({ tech: a.technicianId, prop: a.propertyId })))
 
 //   return { assignments }
 // },

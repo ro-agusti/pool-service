@@ -25,10 +25,10 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     .eq('org_id', locals.user!.org_id)
     .order('scheduled_time')
 
-  const visits = (visitsRaw ?? []).filter((v: any) => v.properties?.lat && v.properties?.lng)
+  const visits = (visitsRaw ?? []).filter((v) => v.properties?.lat && v.properties?.lng)
 
   // Get all technician names
-  const technicianIds = [...new Set(visits.map((v: any) => v.technician_id).filter(Boolean))]
+  const technicianIds = [...new Set(visits.map((v) => v.technician_id).filter(Boolean))]
   let technicians: { id: string, name: string | null }[] = []
   if (technicianIds.length > 0) {
     const { data: techs } = await admin
@@ -40,7 +40,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 
   const technicianMap = Object.fromEntries(technicians.map(t => [t.id, t.name]))
 
-  const visitsWithTech = visits.map((v: any) => ({
+  const visitsWithTech = visits.map((v) => ({
     ...v,
     technician_name: technicianMap[v.technician_id] ?? 'Unassigned'
   }))
@@ -58,7 +58,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 
   const weekDates = weekDays.map(date => ({
     date,
-    hasVisits: (weekVisits ?? []).some((v: any) => v.scheduled_date === date)
+    hasVisits: (weekVisits ?? []).some((v) => v.scheduled_date === date)
   }))
 
   return {

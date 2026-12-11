@@ -32,15 +32,18 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     .not('status', 'in', '("completed","cancelled")')
     .order('scheduled_time')
 
-  const validTodayVisits = (todayVisits ?? []).filter((v: any) => v.properties?.lat && v.properties?.lng)
+  const validTodayVisits = (todayVisits ?? []).filter((v) => v.properties?.lat && v.properties?.lng)
+  const todayCoords = validTodayVisits.flatMap(({ properties: { lat, lng } }) =>
+    lat && lng ? [{ lat, lng }] : []
+  )
 
   // Centroide de las visitas del día
   let centerLat: number | null = null
   let centerLng: number | null = null
 
-  if (validTodayVisits.length > 0) {
-    centerLat = validTodayVisits.reduce((s: number, v: any) => s + v.properties.lat, 0) / validTodayVisits.length
-    centerLng = validTodayVisits.reduce((s: number, v: any) => s + v.properties.lng, 0) / validTodayVisits.length
+  if (todayCoords.length > 0) {
+    centerLat = todayCoords.reduce((s, c) => s + c.lat, 0) / todayCoords.length
+    centerLng = todayCoords.reduce((s, c) => s + c.lng, 0) / todayCoords.length
   }
 
   // Visitas de los próximos 3 días
@@ -58,15 +61,16 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 
   // Filtrar por radio si hay centroide
   const nearbyVisits = (futureVisits ?? [])
-    .filter((v: any) => v.properties?.lat && v.properties?.lng)
-    .map((v: any) => {
-      const dist = centerLat && centerLng
-        ? Math.round(haversineKm(centerLat, centerLng, v.properties.lat, v.properties.lng) * 10) / 10
+    .flatMap((v) => {
+      const { lat, lng } = v.properties
+      if (!lat || !lng) return []
+      const distanceKm = centerLat && centerLng
+        ? Math.round(haversineKm(centerLat, centerLng, lat, lng) * 10) / 10
         : null
-      return { ...v, distanceKm: dist }
+      return [{ ...v, distanceKm }]
     })
-    .filter((v: any) => v.distanceKm === null || v.distanceKm <= radiusKm)
-    .sort((a: any, b: any) => (a.distanceKm ?? 999) - (b.distanceKm ?? 999))
+    .filter((v) => v.distanceKm === null || v.distanceKm <= radiusKm)
+    .sort((a, b) => (a.distanceKm ?? 999) - (b.distanceKm ?? 999))
 
   return {
     selectedDate,

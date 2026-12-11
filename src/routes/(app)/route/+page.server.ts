@@ -2,6 +2,7 @@ import type { PageServerLoad, Actions } from './$types';
 import { PUBLIC_GOOGLE_MAPS_KEY } from '$env/static/public';
 import { redirect } from '@sveltejs/kit';
 import { supabaseAdmin as admin } from '$lib/server/supabase-admin';
+import type { Tables } from '$lib/database';
 import { todayISO, weekOf } from '$lib/utils/dates';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
@@ -21,7 +22,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 
 	const weekDates = weekDays.map((date) => ({
 		date,
-		hasVisits: (weekVisits ?? []).some((v: any) => v.scheduled_date === date)
+		hasVisits: (weekVisits ?? []).some((v) => v.scheduled_date === date)
 	}));
 
 	const visitsQuery = locals.supabase
@@ -44,14 +45,14 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const { data: result } = await visitsQuery.eq('technician_id', locals.user!.id);
 	const visitsRaw = result ?? [];
 
-	const technicianIds = [...new Set(visitsRaw.map((v: any) => v.technician_id).filter(Boolean))];
-	let technicianMap: Record<string, string> = {};
+	const technicianIds = [...new Set(visitsRaw.map((v) => v.technician_id).filter(Boolean))];
+	let technicianMap: Record<string, string | null> = {};
 	if (technicianIds.length > 0) {
 		const { data: techs } = await admin.from('users').select('id, name').in('id', technicianIds);
-		technicianMap = Object.fromEntries((techs ?? []).map((t: any) => [t.id, t.name]));
+		technicianMap = Object.fromEntries((techs ?? []).map((t) => [t.id, t.name]));
 	}
 
-	const visits = visitsRaw.map((v: any) => ({
+	const visits = visitsRaw.map((v) => ({
 		...v,
 		technician_name: technicianMap[v.technician_id] ?? null
 	}));
@@ -68,7 +69,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		.lt('scheduled_date', selectedDate)
 		.order('scheduled_date');
 	const { data: backlogRaw } = await backlogQuery.eq('technician_id', locals.user!.id);
-	const backlog = (backlogRaw ?? []).filter((v: any) => v.properties?.lat && v.properties?.lng);
+	const backlog = (backlogRaw ?? []).filter((v) => v.properties?.lat && v.properties?.lng);
 
 	// Route is per-technician — admins see all visits but no optimized route
 	let route = null;
@@ -132,14 +133,13 @@ export const actions: Actions = {
 			.eq('org_id', locals.user!.org_id)
 			.in('id', visitIds);
 
-		const validVisits = (visits ?? []).filter((v: any) => v.properties?.lat && v.properties?.lng);
+		const validVisits = (visits ?? []).filter((v) => v.properties?.lat && v.properties?.lng);
 
 		if (validVisits.length < 2) {
 			await saveRoute(
-				admin,
 				locals.user!,
 				selectedDate,
-				validVisits.map((v: any, i: number) => ({
+				validVisits.map((v, i) => ({
 					visit_id: v.id,
 					position: i + 1,
 					estimated_arrival: null,
@@ -168,7 +168,7 @@ export const actions: Actions = {
 			const apiDestination = apiOrigin;
 
 			// All visits as intermediates
-			const apiIntermediates = (hasOrigin ? validVisits : validVisits.slice(1)).map((v: any) => ({
+			const apiIntermediates = (hasOrigin ? validVisits : validVisits.slice(1)).map((v) => ({
 				location: { latLng: { latitude: v.properties.lat, longitude: v.properties.lng } }
 			}));
 
@@ -203,7 +203,7 @@ export const actions: Actions = {
 			const now = new Date();
 			let currentMins = now.getHours() * 60 + now.getMinutes();
 
-			const routeVisitsData = reordered.map((v: any, i: number) => {
+			const routeVisitsData = reordered.map((v, i) => {
 				const durStr = legs[i]?.duration ?? '0s';
 				const distMeters = legs[i]?.distanceMeters ?? 0;
 				const travelSecs = parseInt(durStr.replace('s', ''));
@@ -221,14 +221,13 @@ export const actions: Actions = {
 				};
 			});
 
-			await saveRoute(admin, locals.user!, selectedDate, routeVisitsData, originLat, originLng);
+			await saveRoute(locals.user!, selectedDate, routeVisitsData, originLat, originLng);
 		} catch (e) {
 			console.error('Routes API error:', e);
 			await saveRoute(
-				admin,
 				locals.user!,
 				selectedDate,
-				validVisits.map((v: any, i: number) => ({
+				validVisits.map((v, i) => ({
 					visit_id: v.id,
 					position: i + 1,
 					estimated_arrival: null,
@@ -244,11 +243,15 @@ export const actions: Actions = {
 	}
 };
 
+type RouteVisitInput = Pick<
+	Tables<'route_visits'>,
+	'visit_id' | 'position' | 'estimated_arrival' | 'estimated_travel_mins' | 'estimated_distance_meters'
+>;
+
 async function saveRoute(
-	admin: any,
-	user: any,
+	user: { id: string; org_id: string },
 	date: string,
-	routeVisits: any[],
+	routeVisits: RouteVisitInput[],
 	originLat: number | null,
 	originLng: number | null
 ) {

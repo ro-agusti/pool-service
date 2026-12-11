@@ -15,7 +15,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 		.order('name');
 
 	// Compute status for each member
-	const teamWithStatus = (team ?? []).map((m: any) => {
+	const teamWithStatus = (team ?? []).map((m) => {
 		let status: 'active' | 'away' | 'deactivated' = 'active';
 		if (m.active === false) {
 			status = 'deactivated';
