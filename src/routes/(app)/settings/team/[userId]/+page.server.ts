@@ -1,213 +1,224 @@
 // src/routes/(app)/settings/team/[userId]/+page.server.ts
-import { error, redirect } from '@sveltejs/kit'
-import { PUBLIC_GOOGLE_MAPS_KEY } from '$env/static/public'
-import type { PageServerLoad, Actions } from './$types'
-import { supabaseAdmin as admin } from '$lib/server/supabase-admin'
-import { generatePlanVisits, updateVisits } from '$lib/server/visits'
-import { todayISO } from '$lib/utils/dates'
+import { error, redirect } from '@sveltejs/kit';
+import { PUBLIC_GOOGLE_MAPS_KEY } from '$env/static/public';
+import type { PageServerLoad, Actions } from './$types';
+import { supabaseAdmin as admin } from '$lib/server/supabase-admin';
+import { generatePlanVisits, updateVisits } from '$lib/server/visits';
+import { todayISO } from '$lib/utils/dates';
 
 export const load: PageServerLoad = async ({ locals, params }) => {
-  if (locals.user?.role !== 'admin') throw redirect(303, '/settings')
+	if (locals.user?.role !== 'admin') throw redirect(303, '/settings');
 
-  const today = todayISO()
+	const today = todayISO();
 
-  const { data: member } = await admin
-    .from('users')
-    .select('id, name, email, role, phone, active, address, working_days, away_from, away_to')
-    .eq('id', params.userId)
-    .eq('org_id', locals.user!.org_id)
-    .single()
+	const { data: member } = await admin
+		.from('users')
+		.select('id, name, email, role, phone, active, address, working_days, away_from, away_to')
+		.eq('id', params.userId)
+		.eq('org_id', locals.user!.org_id)
+		.single();
 
-  if (!member) throw error(404, 'Team member not found')
+	if (!member) throw error(404, 'Team member not found');
 
-  // Compute status
-  let status: 'active' | 'away' | 'deactivated' = 'active'
-  if (member.active === false) {
-    status = 'deactivated'
-  } else if (member.away_from && member.away_to && today <= member.away_to) {
-    status = 'away'
-  }
+	// Compute status
+	let status: 'active' | 'away' | 'deactivated' = 'active';
+	if (member.active === false) {
+		status = 'deactivated';
+	} else if (member.away_from && member.away_to && today <= member.away_to) {
+		status = 'away';
+	}
 
-  const { data: plans } = await admin
-    .from('service_plans')
-    .select(`
+	const { data: plans } = await admin
+		.from('service_plans')
+		.select(
+			`
       id, recurrence, preferred_day_of_week, active,
       properties (
         id, address, suburb,
         customers ( id, name )
       )
-    `)
-    .eq('technician_id', params.userId)
-    .eq('active', true)
+    `
+		)
+		.eq('technician_id', params.userId)
+		.eq('active', true);
 
-  const { count: pendingVisits } = await admin
-    .from('visits')
-    .select('*', { count: 'exact', head: true })
-    .eq('technician_id', params.userId)
-    .eq('status', 'pending')
-    .gte('scheduled_date', today)
+	const { count: pendingVisits } = await admin
+		.from('visits')
+		.select('*', { count: 'exact', head: true })
+		.eq('technician_id', params.userId)
+		.eq('status', 'pending')
+		.gte('scheduled_date', today);
 
-  return {
-    member: { ...member, status },
-    plans: plans ?? [],
-    pendingVisits: pendingVisits ?? 0
-  }
-}
+	return {
+		member: { ...member, status },
+		plans: plans ?? [],
+		pendingVisits: pendingVisits ?? 0
+	};
+};
 
 export const actions: Actions = {
- updateMember: async ({ request, params }) => {
-  const form = await request.formData()
-  const name        = form.get('name') as string
-  const phone       = form.get('phone') as string | null
-  const email       = form.get('email') as string
-  const address     = form.get('address') as string | null
-  const workingDays = form.getAll('working_days').map(Number)
+	updateMember: async ({ request, params }) => {
+		const form = await request.formData();
+		const name = form.get('name') as string;
+		const phone = form.get('phone') as string | null;
+		const email = form.get('email') as string;
+		const address = form.get('address') as string | null;
+		const workingDays = form.getAll('working_days').map(Number);
 
+		// Geocode address if provided
+		let lat: number | null = null;
+		let lng: number | null = null;
+		if (address) {
+			try {
+				const geoRes = await fetch(
+					`https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(address)}&key=${PUBLIC_GOOGLE_MAPS_KEY}`
+				);
+				const geoData = await geoRes.json();
+				if (geoData.results?.[0]?.geometry?.location) {
+					lat = geoData.results[0].geometry.location.lat;
+					lng = geoData.results[0].geometry.location.lng;
+				}
+			} catch (e) {
+				console.error('Geocoding failed:', e);
+			}
+		}
 
-  // Geocode address if provided
-  let lat: number | null = null
-  let lng: number | null = null
-  if (address) {
-    try {
-      const geoRes = await fetch(
-        `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(address)}&key=${PUBLIC_GOOGLE_MAPS_KEY}`
-      )
-      const geoData = await geoRes.json()
-      if (geoData.results?.[0]?.geometry?.location) {
-        lat = geoData.results[0].geometry.location.lat
-        lng = geoData.results[0].geometry.location.lng
-      }
-    } catch (e) {
-      console.error('Geocoding failed:', e)
-    }
-  }
+		await admin
+			.from('users')
+			.update({
+				name,
+				phone,
+				email,
+				address,
+				lat,
+				lng,
+				working_days: workingDays.length > 0 ? workingDays : [1, 2, 3, 4, 5]
+			})
+			.eq('id', params.userId);
 
-  await admin.from('users').update({
-    name, phone, email, address, lat, lng,
-    working_days: workingDays.length > 0 ? workingDays : [1,2,3,4,5]
-  }).eq('id', params.userId)
+		if (email) {
+			await admin.auth.admin.updateUserById(params.userId, { email });
+		}
+	},
 
-  if (email) {
-    await admin.auth.admin.updateUserById(params.userId, { email })
-  }
-},
+	markAway: async ({ request, params, locals }) => {
+		const form = await request.formData();
+		const fromDate = form.get('fromDate') as string;
+		const toDate = form.get('toDate') as string;
 
-  markAway: async ({ request, params, locals }) => {
-    const form = await request.formData()
-    const fromDate = form.get('fromDate') as string
-    const toDate   = form.get('toDate') as string
+		// Save away period on user
+		await admin
+			.from('users')
+			.update({ away_from: fromDate, away_to: toDate })
+			.eq('id', params.userId);
 
+		// Skip all pending visits in the range
+		const { data: visitsToSkip } = await admin
+			.from('visits')
+			.select('id')
+			.eq('technician_id', params.userId)
+			.eq('status', 'pending')
+			.gte('scheduled_date', fromDate)
+			.lte('scheduled_date', toDate);
 
-    // Save away period on user
-    await admin.from('users')
-      .update({ away_from: fromDate, away_to: toDate })
-      .eq('id', params.userId)
+		await updateVisits(
+			locals.user!,
+			(visitsToSkip ?? []).map((v) => v.id),
+			{ status: 'skipped', skipReason: 'Technician away' },
+			`Technician away ${fromDate} to ${toDate}`
+		);
 
-    // Skip all pending visits in the range
-    const { data: visitsToSkip } = await admin
-      .from('visits')
-      .select('id')
-      .eq('technician_id', params.userId)
-      .eq('status', 'pending')
-      .gte('scheduled_date', fromDate)
-      .lte('scheduled_date', toDate)
+		throw redirect(303, `/settings/team/${params.userId}`);
+	},
 
-    await updateVisits(
-      locals.user!,
-      (visitsToSkip ?? []).map((v) => v.id),
-      { status: 'skipped', skipReason: 'Technician away' },
-      `Technician away ${fromDate} to ${toDate}`
-    )
+	cancelAway: async ({ params, locals }) => {
+		// Get away period before clearing it
+		const { data: member } = await admin
+			.from('users')
+			.select('away_from, away_to')
+			.eq('id', params.userId)
+			.single();
 
-    throw redirect(303, `/settings/team/${params.userId}`)
-  },
+		// Reactivate skipped visits in the away period
+		if (member?.away_from && member?.away_to) {
+			const { data: visitsToRestore } = await admin
+				.from('visits')
+				.select('id')
+				.eq('technician_id', params.userId)
+				.eq('status', 'skipped')
+				.eq('skip_reason', 'Technician away')
+				.gte('scheduled_date', member.away_from)
+				.lte('scheduled_date', member.away_to);
 
-  cancelAway: async ({ params, locals }) => {
+			await updateVisits(
+				locals.user!,
+				(visitsToRestore ?? []).map((v) => v.id),
+				{ status: 'pending', skipReason: null },
+				'Away period cancelled'
+			);
+		}
 
-    // Get away period before clearing it
-    const { data: member } = await admin
-      .from('users')
-      .select('away_from, away_to')
-      .eq('id', params.userId)
-      .single()
+		// Clear away period
+		await admin.from('users').update({ away_from: null, away_to: null }).eq('id', params.userId);
 
-    // Reactivate skipped visits in the away period
-    if (member?.away_from && member?.away_to) {
-      const { data: visitsToRestore } = await admin
-        .from('visits')
-        .select('id')
-        .eq('technician_id', params.userId)
-        .eq('status', 'skipped')
-        .eq('skip_reason', 'Technician away')
-        .gte('scheduled_date', member.away_from)
-        .lte('scheduled_date', member.away_to)
+		throw redirect(303, `/settings/team/${params.userId}`);
+	},
 
-      await updateVisits(
-        locals.user!,
-        (visitsToRestore ?? []).map((v) => v.id),
-        { status: 'pending', skipReason: null },
-        'Away period cancelled'
-      )
-    }
+	deactivate: async ({ params, locals }) => {
+		const adminId = locals.user!.id;
+		const today = todayISO();
 
-    // Clear away period
-    await admin.from('users')
-      .update({ away_from: null, away_to: null })
-      .eq('id', params.userId)
+		const { data: plans } = await admin
+			.from('service_plans')
+			.select('id, property_id, recurrence, preferred_day_of_week, preferred_time, start_date')
+			.eq('technician_id', params.userId)
+			.eq('active', true);
 
-    throw redirect(303, `/settings/team/${params.userId}`)
-  },
+		if (plans && plans.length > 0) {
+			await admin
+				.from('service_plans')
+				.update({ technician_id: adminId })
+				.eq('technician_id', params.userId)
+				.eq('active', true);
 
-  deactivate: async ({ params, locals }) => {
-    const adminId = locals.user!.id
-    const today   = todayISO()
+			for (const plan of plans) {
+				await admin
+					.from('visits')
+					.delete()
+					.eq('service_plan_id', plan.id)
+					.eq('status', 'pending')
+					.gte('scheduled_date', today);
 
-    const { data: plans } = await admin
-      .from('service_plans')
-      .select('id, property_id, recurrence, preferred_day_of_week, preferred_time, start_date')
-      .eq('technician_id', params.userId)
-      .eq('active', true)
+				await generatePlanVisits({
+					planId: plan.id,
+					propertyId: plan.property_id,
+					orgId: locals.user!.org_id,
+					technicianId: adminId,
+					recurrence: plan.recurrence,
+					dayOfWeek: plan.preferred_day_of_week,
+					time: plan.preferred_time,
+					startDate: today
+				});
+			}
+		}
 
-    if (plans && plans.length > 0) {
-      await admin.from('service_plans')
-        .update({ technician_id: adminId })
-        .eq('technician_id', params.userId)
-        .eq('active', true)
+		await admin
+			.from('users')
+			.update({ active: false, away_from: null, away_to: null })
+			.eq('id', params.userId);
+		await admin.auth.admin.updateUserById(params.userId, { ban_duration: '876600h' });
 
-      for (const plan of plans) {
-        await admin.from('visits')
-          .delete()
-          .eq('service_plan_id', plan.id)
-          .eq('status', 'pending')
-          .gte('scheduled_date', today)
+		throw redirect(303, '/settings/team');
+	},
 
-        await generatePlanVisits({
-          planId: plan.id,
-          propertyId: plan.property_id,
-          orgId: locals.user!.org_id,
-          technicianId: adminId,
-          recurrence: plan.recurrence,
-          dayOfWeek: plan.preferred_day_of_week,
-          time: plan.preferred_time,
-          startDate: today
-        })
-      }
-    }
+	reactivate: async ({ params }) => {
+		await admin
+			.from('users')
+			.update({ active: true, away_from: null, away_to: null })
+			.eq('id', params.userId);
 
-    await admin.from('users').update({ active: false, away_from: null, away_to: null }).eq('id', params.userId)
-    await admin.auth.admin.updateUserById(params.userId, { ban_duration: '876600h' })
+		await admin.auth.admin.updateUserById(params.userId, { ban_duration: 'none' });
 
-    throw redirect(303, '/settings/team')
-  },
-
-  reactivate: async ({ params }) => {
-
-    await admin.from('users')
-      .update({ active: true, away_from: null, away_to: null })
-      .eq('id', params.userId)
-
-    await admin.auth.admin.updateUserById(params.userId, { ban_duration: 'none' })
-
-    throw redirect(303, `/settings/team/${params.userId}`)
-  }
-}
+		throw redirect(303, `/settings/team/${params.userId}`);
+	}
+};

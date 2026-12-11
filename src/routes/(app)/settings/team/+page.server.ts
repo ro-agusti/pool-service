@@ -15,7 +15,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 		.order('name');
 
 	// Compute status for each member
-	const teamWithStatus = (team ?? []).map((m: any) => {
+	const teamWithStatus = (team ?? []).map((m) => {
 		let status: 'active' | 'away' | 'deactivated' = 'active';
 		if (m.active === false) {
 			status = 'deactivated';
@@ -41,7 +41,6 @@ export const actions: Actions = {
 		if (!name || !email || !password)
 			return fail(400, { error: 'Name, email and password are required' });
 		if (password.length < 6) return fail(400, { error: 'Password must be at least 6 characters' });
-
 
 		const { data: authUser, error: authError } = await admin.auth.admin.createUser({
 			email,

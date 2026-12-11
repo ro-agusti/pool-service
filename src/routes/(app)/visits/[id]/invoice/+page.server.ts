@@ -1,12 +1,12 @@
 import { error, redirect, fail } from '@sveltejs/kit';
-import { XERO_CLIENT_ID, XERO_CLIENT_SECRET } from '$env/static/private';
 import type { PageServerLoad, Actions } from './$types';
 import { supabaseAdmin as admin } from '$lib/server/supabase-admin';
+import { getXeroToken } from '$lib/server/xero';
+import type { InvoiceLine, Tables } from '$lib/database';
 
 export const load: PageServerLoad = async ({ locals, params, url }) => {
 	const fromCustomer =
 		url.searchParams.get('from') === 'customer' ? url.searchParams.get('customerId') : null;
-
 
 	const { data: visit } = await admin
 		.from('visits')
@@ -40,8 +40,8 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 
 	// Invoice con snapshot completo
 	if (invoice?.lines_snapshot && invoice?.org_snapshot) {
-		const lines = invoice.lines_snapshot as any[];
-		const total = lines.reduce((sum: number, l: any) => sum + l.total, 0);
+		const lines = invoice.lines_snapshot;
+		const total = lines.reduce((sum, l) => sum + l.total, 0);
 		return {
 			visit,
 			orgSettings: invoice.org_snapshot,
@@ -74,28 +74,8 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 			.maybeSingle()
 			.then((r) => r.data));
 
-	const productMap = new Map((products ?? []).map((p) => [p.id, p]));
-
-	const serviceLines = (checklist?.tasks_completed ?? [])
-		.map((id: string) => {
-			const p = productMap.get(id);
-			if (!p) return null;
-			return { name: p.name, qty: 1, unit: p.unit, unit_price: p.unit_price, total: p.unit_price };
-		})
-		.filter(Boolean);
-
-	const chemicalLines = (checklist?.chemicals_added ?? [])
-		.filter((c: any) => c.amount > 0)
-		.map((c: any) => ({
-			name: c.name,
-			qty: c.amount,
-			unit: c.unit,
-			unit_price: c.unit_price ?? 0,
-			total: c.amount * (c.unit_price ?? 0)
-		}));
-
-	const lines = [...serviceLines, ...chemicalLines];
-	const total = lines.reduce((sum, l) => sum + l!.total, 0);
+	const lines = buildInvoiceLines(checklist, products ?? []);
+	const total = lines.reduce((sum, l) => sum + l.total, 0);
 
 	return {
 		visit,
@@ -110,59 +90,31 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-async function getValidXeroToken(
-	admin: any,
-	orgId: string
-): Promise<{ token: string; tenantId: string } | null> {
-	const { data } = await admin
-		.from('integrations')
-		.select('tenant_id, access_token, refresh_token, token_expires_at')
-		.eq('org_id', orgId)
-		.eq('provider', 'xero')
-		.maybeSingle();
+/** Invoice lines from a checklist: one per completed service + one per chemical added. */
+function buildInvoiceLines(
+	checklist: Pick<Tables<'visit_checklists'>, 'tasks_completed' | 'chemicals_added'> | null,
+	products: Pick<Tables<'products'>, 'id' | 'name' | 'unit' | 'unit_price'>[]
+): InvoiceLine[] {
+	const productMap = new Map(products.map((p) => [p.id, p]));
 
-	if (!data) return null;
-
-	const expiresAt = new Date(data.token_expires_at).getTime();
-	const needsRefresh = expiresAt < Date.now() + 60_000;
-
-	if (!needsRefresh) {
-		return { token: data.access_token, tenantId: data.tenant_id };
-	}
-
-	// Refresh the token
-	const res = await fetch('https://identity.xero.com/connect/token', {
-		method: 'POST',
-		headers: {
-			'Content-Type': 'application/x-www-form-urlencoded',
-			Authorization: `Basic ${btoa(`${XERO_CLIENT_ID}:${XERO_CLIENT_SECRET}`)}`
-		},
-		body: new URLSearchParams({
-			grant_type: 'refresh_token',
-			refresh_token: data.refresh_token
-		})
+	const serviceLines = (checklist?.tasks_completed ?? []).flatMap((id): InvoiceLine[] => {
+		const p = productMap.get(id);
+		return p
+			? [{ name: p.name, qty: 1, unit: p.unit, unit_price: p.unit_price, total: p.unit_price }]
+			: [];
 	});
 
-	if (!res.ok) return null;
+	const chemicalLines = (checklist?.chemicals_added ?? [])
+		.filter((c) => c.amount > 0)
+		.map((c) => ({
+			name: c.name,
+			qty: c.amount,
+			unit: c.unit,
+			unit_price: c.unit_price ?? 0,
+			total: c.amount * (c.unit_price ?? 0)
+		}));
 
-	const tokens = (await res.json()) as {
-		access_token: string;
-		refresh_token: string;
-		expires_in: number;
-	};
-	const newExpiry = new Date(Date.now() + tokens.expires_in * 1000).toISOString();
-
-	await admin
-		.from('integrations')
-		.update({
-			access_token: tokens.access_token,
-			refresh_token: tokens.refresh_token,
-			token_expires_at: newExpiry
-		})
-		.eq('org_id', orgId)
-		.eq('provider', 'xero');
-
-	return { token: tokens.access_token, tenantId: data.tenant_id };
+	return [...serviceLines, ...chemicalLines];
 }
 
 // ── Actions ───────────────────────────────────────────────────────────────────
@@ -205,33 +157,7 @@ export const actions: Actions = {
 			.select('id, name, unit_price, unit')
 			.eq('org_id', locals.user!.org_id);
 
-		const productMap = new Map((products ?? []).map((p) => [p.id, p]));
-
-		const serviceLines = (checklist?.tasks_completed ?? [])
-			.map((id: string) => {
-				const p = productMap.get(id);
-				if (!p) return null;
-				return {
-					name: p.name,
-					qty: 1,
-					unit: p.unit,
-					unit_price: p.unit_price,
-					total: p.unit_price
-				};
-			})
-			.filter(Boolean);
-
-		const chemicalLines = (checklist?.chemicals_added ?? [])
-			.filter((c: any) => c.amount > 0)
-			.map((c: any) => ({
-				name: c.name,
-				qty: c.amount,
-				unit: c.unit,
-				unit_price: c.unit_price ?? 0,
-				total: c.amount * (c.unit_price ?? 0)
-			}));
-
-		const lines = [...serviceLines, ...chemicalLines];
+		const lines = buildInvoiceLines(checklist, products ?? []);
 
 		const { count } = await admin
 			.from('invoices')
@@ -253,51 +179,54 @@ export const actions: Actions = {
 	},
 
 	markPaid: async ({ params, locals, request }) => {
-  const form = await request.formData()
-  const fromCustomer = form.get('fromCustomer') as string | null
-  const suffix = fromCustomer ? `?from=customer&customerId=${fromCustomer}` : ''
+		const form = await request.formData();
+		const fromCustomer = form.get('fromCustomer') as string | null;
+		const suffix = fromCustomer ? `?from=customer&customerId=${fromCustomer}` : '';
 
+		// Marcar como paid en ClearWave
+		const { data: invoice } = await admin
+			.from('invoices')
+			.update({ status: 'paid', paid_at: new Date().toISOString() })
+			.eq('visit_id', params.id)
+			.select('id, xero_invoice_id')
+			.single();
 
-  // Marcar como paid en ClearWave
-  const { data: invoice } = await admin
-    .from('invoices')
-    .update({ status: 'paid', paid_at: new Date().toISOString() })
-    .eq('visit_id', params.id)
-    .select('id, xero_invoice_id')
-    .single()
+		// Si tiene xero_invoice_id, actualizar en Xero también
+		if (invoice?.xero_invoice_id) {
+			const auth = await getXeroToken(locals.user!.org_id);
 
-  // Si tiene xero_invoice_id, actualizar en Xero también
-  if (invoice?.xero_invoice_id) {
-    const auth = await getValidXeroToken(admin, locals.user!.org_id)
+			if (auth) {
+				const res = await fetch(
+					`https://api.xero.com/api.xro/2.0/Invoices/${invoice.xero_invoice_id}`,
+					{
+						method: 'POST',
+						headers: {
+							Authorization: `Bearer ${auth.token}`,
+							'Xero-tenant-id': auth.tenantId,
+							'Content-Type': 'application/json',
+							Accept: 'application/json'
+						},
+						body: JSON.stringify({
+							Invoices: [
+								{
+									InvoiceID: invoice.xero_invoice_id,
+									Status: 'AUTHORISED'
+								}
+							]
+						})
+					}
+				);
+				const text = await res.text();
+				console.log('Xero markPaid →', res.status, text.slice(0, 200));
+			}
+		}
 
-    if (auth) {
-      const res = await fetch(`https://api.xero.com/api.xro/2.0/Invoices/${invoice.xero_invoice_id}`, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${auth.token}`,
-          'Xero-tenant-id': auth.tenantId,
-          'Content-Type': 'application/json',
-          Accept: 'application/json'
-        },
-        body: JSON.stringify({
-          Invoices: [{
-            InvoiceID: invoice.xero_invoice_id,
-            Status: 'AUTHORISED'
-          }]
-        })
-      })
-      const text = await res.text()
-      console.log('Xero markPaid →', res.status, text.slice(0, 200))
-    }
-  }
-
-  throw redirect(303, `/visits/${params.id}/invoice${suffix}`)
-},
+		throw redirect(303, `/visits/${params.id}/invoice${suffix}`);
+	},
 
 	syncXero: async ({ params, locals, request }) => {
 		const form = await request.formData();
 		const fromCustomer = form.get('fromCustomer') as string | null;
-
 
 		// 1. Get invoice + lines
 		const { data: invoice } = await admin
@@ -309,7 +238,7 @@ export const actions: Actions = {
 		if (!invoice) return fail(400, { xeroError: 'Invoice not saved yet' });
 		if (invoice.xero_invoice_id) return fail(400, { xeroError: 'Already synced to Xero' });
 
-		const lines: any[] = invoice.lines_snapshot ?? [];
+		const lines = invoice.lines_snapshot ?? [];
 
 		// 2. Get visit + customer
 		const { data: visit } = await admin
@@ -320,11 +249,12 @@ export const actions: Actions = {
 
 		if (!visit) return fail(404, { xeroError: 'Visit not found' });
 
-		const customer = (visit.properties as any)?.customers;
+		const customer = visit.properties?.customers;
 
 		// 3. Get valid Xero token
-		const auth = await getValidXeroToken(admin, locals.user!.org_id);
-		if (!auth) return fail(400, { xeroError: 'Xero not connected. Go to Settings → Integrations.' });
+		const auth = await getXeroToken(locals.user!.org_id);
+		if (!auth)
+			return fail(400, { xeroError: 'Xero not connected. Go to Settings → Integrations.' });
 
 		// Helper: xero fetch that always requests JSON
 		const xeroGet = async (url: string) => {
@@ -336,8 +266,12 @@ export const actions: Actions = {
 				}
 			});
 			const text = await res.text();
-			try { return { ok: res.ok, data: JSON.parse(text) }; }
-			catch { console.error('Xero GET parse error:', text); return { ok: false, data: null }; }
+			try {
+				return { ok: res.ok, data: JSON.parse(text) };
+			} catch {
+				console.error('Xero GET parse error:', text);
+				return { ok: false, data: null };
+			}
 		};
 
 		const xeroPost = async (url: string, body: any, method = 'PUT') => {
@@ -353,8 +287,11 @@ export const actions: Actions = {
 			});
 			const text = await res.text();
 			console.log(`Xero ${method} ${url} →`, res.status, text);
-			try { return { ok: res.ok, status: res.status, data: JSON.parse(text) }; }
-			catch { return { ok: false, status: res.status, data: null }; }
+			try {
+				return { ok: res.ok, status: res.status, data: JSON.parse(text) };
+			} catch {
+				return { ok: false, status: res.status, data: null };
+			}
 		};
 
 		// 4. Find or create contact
@@ -386,7 +323,10 @@ export const actions: Actions = {
 			}
 
 			if (xeroContactId) {
-				await admin.from('customers').update({ xero_contact_id: xeroContactId }).eq('id', customer.id);
+				await admin
+					.from('customers')
+					.update({ xero_contact_id: xeroContactId })
+					.eq('id', customer.id);
 			}
 		}
 
@@ -397,25 +337,28 @@ export const actions: Actions = {
 		dueDate.setDate(dueDate.getDate() + 14);
 		const dueDateStr = dueDate.toISOString().split('T')[0];
 
-		const { ok, status, data: invoiceData } = await xeroPost(
-			'https://api.xero.com/api.xro/2.0/Invoices',
-			{
-				Invoices: [{
+		const {
+			ok,
+			status,
+			data: invoiceData
+		} = await xeroPost('https://api.xero.com/api.xro/2.0/Invoices', {
+			Invoices: [
+				{
 					Type: 'ACCREC',
 					InvoiceNumber: `CW-${invoice.invoice_number}`,
 					Contact: { ContactID: xeroContactId },
 					DueDate: dueDateStr,
 					Status: 'DRAFT',
 					//LineAmountTypes: 'EXCLUSIVE',
-					LineItems: lines.map((l: any) => ({
+					LineItems: lines.map((l) => ({
 						Description: l.name,
 						Quantity: l.qty,
 						UnitAmount: l.unit_price,
-            TaxType: 'OUTPUT'
+						TaxType: 'OUTPUT'
 					}))
-				}]
-			}
-		);
+				}
+			]
+		});
 
 		if (!ok) return fail(500, { xeroError: `Xero rejected the invoice (${status})` });
 
