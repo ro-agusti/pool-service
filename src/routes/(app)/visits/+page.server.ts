@@ -68,34 +68,40 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const result = await (isAdmin ? visitsQuery : visitsQuery.eq('technician_id', locals.user!.id));
 	const visitsRaw = result.data ?? [];
 
-	// Obtener nombres de técnicos con service role (bypasea RLS)
-	const technicianIds = [...new Set(visitsRaw.map((v: any) => v.technician_id).filter(Boolean))];
-	let technicianMap: Record<string, string> = {};
-	if (technicianIds.length > 0) {
-		const { data: techs } = await admin.from('users').select('id, name').in('id', technicianIds);
-		technicianMap = Object.fromEntries((techs ?? []).map((t: any) => [t.id, t.name]));
-	}
-
-	const visits = visitsRaw.map((v: any) => ({
-		...v,
-		technician_name: technicianMap[v.technician_id] ?? null
-	}));
-
 	// Backlog
 	const backlogQuery = locals.supabase
 		.from('visits')
 		.select(
 			`
-    id, status, scheduled_date, scheduled_time, skip_reason,
+    id, status, scheduled_date, scheduled_time, skip_reason, technician_id,
     properties ( id, address, suburb, customers ( id, name ) )
   `
 		)
 		.in('status', ['pending', 'skipped'])
 		.lt('scheduled_date', today)
 		.order('scheduled_date');
-	const { data: backlog } = await (isAdmin
+	const { data: backlogRaw } = await (isAdmin
 		? backlogQuery
-		: backlogQuery.eq('technician_id', locals.user!.id)); // Weekly coverage (admin only)
+		: backlogQuery.eq('technician_id', locals.user!.id));
+
+	// Technician names for the day's visits and the backlog (service role bypasses RLS on users)
+	const technicianIds = [
+		...new Set([...visitsRaw, ...(backlogRaw ?? [])].map((v) => v.technician_id))
+	];
+	let technicianMap: Record<string, string | null> = {};
+	if (technicianIds.length > 0) {
+		const { data: techs } = await admin.from('users').select('id, name').in('id', technicianIds);
+		technicianMap = Object.fromEntries((techs ?? []).map((t) => [t.id, t.name]));
+	}
+	const withTechnicianName = <T extends { technician_id: string }>(v: T) => ({
+		...v,
+		technician_name: technicianMap[v.technician_id] ?? null
+	});
+
+	const visits = visitsRaw.map(withTechnicianName);
+	const backlog = (backlogRaw ?? []).map(withTechnicianName);
+
+	// Weekly coverage (admin only)
 
 	let weeklyCoverage: any[] = [];
 	if (isAdmin) {
@@ -161,8 +167,8 @@ if (isAdmin) {
 
 
 	return {
-		visits: visits ?? [],
-		backlog: backlog ?? [],
+		visits,
+		backlog,
 		selectedDate,
 		today,
 		weekDates,

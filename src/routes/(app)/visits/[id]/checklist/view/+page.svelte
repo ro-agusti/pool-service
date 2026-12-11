@@ -58,7 +58,7 @@
     <div class="space-y-3">
 
       <!-- Tasks completed -->
-      {#if checklist.tasks_completed?.length > 0}
+      {#if checklist.tasks_completed?.length}
         <div class="bg-card border border-border rounded-xl overflow-hidden">
           <p class="text-sm font-medium text-text px-4 py-3 border-b border-border">Tasks completed</p>
           <div class="divide-y divide-border">
@@ -97,7 +97,7 @@
       </div>
 
       <!-- Chemicals -->
-      {#if checklist.chemicals_added?.length > 0}
+      {#if checklist.chemicals_added?.length}
         <div class="bg-card border border-border rounded-xl overflow-hidden">
           <p class="text-sm font-medium text-text px-4 py-3 border-b border-border">Chemicals added</p>
           <div class="divide-y divide-border">
@@ -112,7 +112,7 @@
       {/if}
 
       <!-- Photos -->
-      {#if checklist.photos?.length > 0}
+      {#if checklist.photos?.length}
         <div class="bg-card border border-border rounded-xl p-4">
           <p class="text-sm font-medium text-text mb-3">Photos</p>
           <div class="grid grid-cols-3 gap-2">

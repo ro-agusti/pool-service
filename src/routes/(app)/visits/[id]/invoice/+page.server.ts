@@ -2,6 +2,7 @@ import { error, redirect, fail } from '@sveltejs/kit';
 import { XERO_CLIENT_ID, XERO_CLIENT_SECRET } from '$env/static/private';
 import type { PageServerLoad, Actions } from './$types';
 import { supabaseAdmin as admin } from '$lib/server/supabase-admin';
+import type { InvoiceLine, Tables } from '$lib/database';
 
 export const load: PageServerLoad = async ({ locals, params, url }) => {
 	const fromCustomer =
@@ -40,8 +41,8 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 
 	// Invoice con snapshot completo
 	if (invoice?.lines_snapshot && invoice?.org_snapshot) {
-		const lines = invoice.lines_snapshot as any[];
-		const total = lines.reduce((sum: number, l: any) => sum + l.total, 0);
+		const lines = invoice.lines_snapshot;
+		const total = lines.reduce((sum, l) => sum + l.total, 0);
 		return {
 			visit,
 			orgSettings: invoice.org_snapshot,
@@ -74,28 +75,8 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 			.maybeSingle()
 			.then((r) => r.data));
 
-	const productMap = new Map((products ?? []).map((p) => [p.id, p]));
-
-	const serviceLines = (checklist?.tasks_completed ?? [])
-		.map((id: string) => {
-			const p = productMap.get(id);
-			if (!p) return null;
-			return { name: p.name, qty: 1, unit: p.unit, unit_price: p.unit_price, total: p.unit_price };
-		})
-		.filter(Boolean);
-
-	const chemicalLines = (checklist?.chemicals_added ?? [])
-		.filter((c: any) => c.amount > 0)
-		.map((c: any) => ({
-			name: c.name,
-			qty: c.amount,
-			unit: c.unit,
-			unit_price: c.unit_price ?? 0,
-			total: c.amount * (c.unit_price ?? 0)
-		}));
-
-	const lines = [...serviceLines, ...chemicalLines];
-	const total = lines.reduce((sum, l) => sum + l!.total, 0);
+	const lines = buildInvoiceLines(checklist, products ?? []);
+	const total = lines.reduce((sum, l) => sum + l.total, 0);
 
 	return {
 		visit,
@@ -109,6 +90,31 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 };
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
+
+/** Invoice lines from a checklist: one per completed service + one per chemical added. */
+function buildInvoiceLines(
+	checklist: Pick<Tables<'visit_checklists'>, 'tasks_completed' | 'chemicals_added'> | null,
+	products: Pick<Tables<'products'>, 'id' | 'name' | 'unit' | 'unit_price'>[]
+): InvoiceLine[] {
+	const productMap = new Map(products.map((p) => [p.id, p]));
+
+	const serviceLines = (checklist?.tasks_completed ?? []).flatMap((id): InvoiceLine[] => {
+		const p = productMap.get(id);
+		return p ? [{ name: p.name, qty: 1, unit: p.unit, unit_price: p.unit_price, total: p.unit_price }] : [];
+	});
+
+	const chemicalLines = (checklist?.chemicals_added ?? [])
+		.filter((c) => c.amount > 0)
+		.map((c) => ({
+			name: c.name,
+			qty: c.amount,
+			unit: c.unit,
+			unit_price: c.unit_price ?? 0,
+			total: c.amount * (c.unit_price ?? 0)
+		}));
+
+	return [...serviceLines, ...chemicalLines];
+}
 
 async function getValidXeroToken(
 	admin: any,
@@ -205,33 +211,7 @@ export const actions: Actions = {
 			.select('id, name, unit_price, unit')
 			.eq('org_id', locals.user!.org_id);
 
-		const productMap = new Map((products ?? []).map((p) => [p.id, p]));
-
-		const serviceLines = (checklist?.tasks_completed ?? [])
-			.map((id: string) => {
-				const p = productMap.get(id);
-				if (!p) return null;
-				return {
-					name: p.name,
-					qty: 1,
-					unit: p.unit,
-					unit_price: p.unit_price,
-					total: p.unit_price
-				};
-			})
-			.filter(Boolean);
-
-		const chemicalLines = (checklist?.chemicals_added ?? [])
-			.filter((c: any) => c.amount > 0)
-			.map((c: any) => ({
-				name: c.name,
-				qty: c.amount,
-				unit: c.unit,
-				unit_price: c.unit_price ?? 0,
-				total: c.amount * (c.unit_price ?? 0)
-			}));
-
-		const lines = [...serviceLines, ...chemicalLines];
+		const lines = buildInvoiceLines(checklist, products ?? []);
 
 		const { count } = await admin
 			.from('invoices')
@@ -309,7 +289,7 @@ export const actions: Actions = {
 		if (!invoice) return fail(400, { xeroError: 'Invoice not saved yet' });
 		if (invoice.xero_invoice_id) return fail(400, { xeroError: 'Already synced to Xero' });
 
-		const lines: any[] = invoice.lines_snapshot ?? [];
+		const lines = invoice.lines_snapshot ?? [];
 
 		// 2. Get visit + customer
 		const { data: visit } = await admin

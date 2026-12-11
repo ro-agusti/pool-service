@@ -1,7 +1,7 @@
 <script lang="ts">
   import { page } from '$app/state'
 
-  const email = $derived($page.url.searchParams.get('email') ?? '')
+  const email = $derived(page.url.searchParams.get('email') ?? '')
 </script>
 
 <div class="min-h-screen bg-slate-50 flex items-center justify-center p-4">

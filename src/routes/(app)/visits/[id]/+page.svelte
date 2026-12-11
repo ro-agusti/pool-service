@@ -50,7 +50,7 @@
     return ''
   }
 
-  let equipment = $derived(visit.service_plans?.pool_equipment ?? {})
+  let equipment = $derived(visit.service_plans?.pool_equipment ?? { pump: null, filter: null, chlorinator: null })
 
   let backHref = $derived(
     fromRoute ? '/route' :
@@ -233,7 +233,7 @@ let trendAlerts = $derived(
     {/if}
 
     <!-- Tasks completed -->
-    {#if checklist.tasks_completed?.length > 0}
+    {#if checklist.tasks_completed?.length}
       <p class="text-xs font-medium text-muted uppercase tracking-wider mb-2">Tasks completed</p>
       <div class="bg-card border border-border rounded-xl divide-y divide-border mb-4">
         {#each checklist.tasks_completed as taskId}
@@ -246,7 +246,7 @@ let trendAlerts = $derived(
     {/if}
 
     <!-- Chemicals added -->
-    {#if checklist.chemicals_added?.length > 0}
+    {#if checklist.chemicals_added?.length}
       <p class="text-xs font-medium text-muted uppercase tracking-wider mb-2">Chemicals added</p>
       <div class="bg-card border border-border rounded-xl divide-y divide-border mb-4">
         {#each checklist.chemicals_added as chem}
@@ -267,7 +267,7 @@ let trendAlerts = $derived(
     {/if}
 
     <!-- Photos -->
-    {#if checklist.photos?.length > 0}
+    {#if checklist.photos?.length}
       <p class="text-xs font-medium text-muted uppercase tracking-wider mb-2">Photos</p>
       <div class="grid grid-cols-3 gap-2 mb-4">
         {#each checklist.photos as url}

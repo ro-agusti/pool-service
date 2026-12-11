@@ -17,7 +17,7 @@
 
   let supabase: any
 
-  onMount(async () => {
+  onMount(() => {
   supabase = createClient(PUBLIC_SUPABASE_URL, PUBLIC_SUPABASE_ANON_KEY)
 
   const { data: { subscription } } = supabase.auth.onAuthStateChange((event: string, session: any) => {

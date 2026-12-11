@@ -34,7 +34,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
   const { data: rawTechs } = await admin
     .from('users')
     .select('id, name, lat, lng, address')
-    .eq('org_id', property?.org_id)
+    .eq('org_id', locals.user!.org_id)
     .eq('active', true)
     .order('name')
 
@@ -95,20 +95,22 @@ export const actions: Actions = {
     if (active) {
       const { data: currentPlan } = await admin
         .from('service_plans')
-        .select('technician_id, start_date')
+        .select('start_date')
         .eq('id', params.planId)
         .single()
 
-      await generatePlanVisits({
-        planId: params.planId,
-        propertyId: params.propertyId,
-        orgId,
-        technicianId: currentPlan?.technician_id,
-        recurrence,
-        dayOfWeek: preferred_day_of_week,
-        time: preferred_time,
-        startDate: currentPlan?.start_date
-      })
+      if (currentPlan) {
+        await generatePlanVisits({
+          planId: params.planId,
+          propertyId: params.propertyId,
+          orgId,
+          technicianId: technician_id,
+          recurrence,
+          dayOfWeek: preferred_day_of_week,
+          time: preferred_time,
+          startDate: currentPlan.start_date
+        })
+      }
     }
 
     throw redirect(303, `/customers/${params.id}/properties/${params.propertyId}`)

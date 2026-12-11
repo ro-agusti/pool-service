@@ -26,7 +26,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
   const { data: rawTechs } = await admin
     .from('users')
     .select('id, name, lat, lng, address')
-    .eq('org_id', property?.org_id)
+    .eq('org_id', locals.user!.org_id)
     .eq('active', true)
 
   // Sort by distance to property if property has coordinates

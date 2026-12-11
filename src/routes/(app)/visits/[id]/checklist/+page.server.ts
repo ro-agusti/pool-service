@@ -54,7 +54,7 @@ return { visit, checklist: checklist ?? null, fromRoute, services, chemicals, vi
 }
 
 export const actions: Actions = {
-  save: async ({ request, params, url }) => {
+  save: async ({ request, params, url, locals }) => {
 
     const fromRoute = url.searchParams.get('from') === 'route'
     const form = await request.formData()
@@ -75,15 +75,10 @@ export const actions: Actions = {
 
 
 
-const { data: visit } = await admin
-  .from('visits')
-  .select('id, status, property_id, org_id, properties(id, address, suburb, pool_volume_litres, pool_type, customer_id, customers(name))')
-  .eq('id', params.id)
-  .single()
-
     await admin.from('visit_checklists').upsert({
       visit_id: params.id,
-      org_id: visit?.org_id,
+      // params.id is verified to belong to the user's org in hooks.server.ts
+      org_id: locals.user!.org_id,
       ph, chlorine, alkalinity, stabiliser, salt, calcium_hardness,
       tasks_completed,
       chemicals_added,

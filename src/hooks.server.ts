@@ -39,7 +39,8 @@ export const handle: Handle = async ({ event, resolve }) => {
       .select('id, org_id, role, name, email')
       .eq('id', user.id)
       .single()
-    event.locals.user = profile ?? null
+    // A profile without an org can't access anything: treat it as signed out.
+    event.locals.user = profile?.org_id ? { ...profile, org_id: profile.org_id } : null
   } else {
     event.locals.user = null
   }

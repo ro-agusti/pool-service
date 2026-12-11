@@ -29,7 +29,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 
   // Get all technician names
   const technicianIds = [...new Set(visits.map((v: any) => v.technician_id).filter(Boolean))]
-  let technicians: { id: string, name: string }[] = []
+  let technicians: { id: string, name: string | null }[] = []
   if (technicianIds.length > 0) {
     const { data: techs } = await admin
       .from('users')
