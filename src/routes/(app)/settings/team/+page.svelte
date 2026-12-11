@@ -216,7 +216,7 @@
 					<div>
 						<label class="block text-xs text-muted mb-2">Working days</label>
 						<div class="flex gap-1.5 flex-wrap">
-							{#each dayLabels as label, d}
+							{#each dayLabels as label, d (label)}
 								<label class="cursor-pointer">
 									<input
 										type="checkbox"
@@ -269,7 +269,7 @@
 		</div>
 	{:else}
 		<div class="bg-card border border-border rounded-xl overflow-hidden">
-			{#each team as member, i}
+			{#each team as member, i (member.id)}
 				<div
 					class="px-4 py-3 flex items-center gap-3 {i !== 0 ? 'border-t border-border' : ''}
           {member.status === 'deactivated' ? 'opacity-60' : ''}"

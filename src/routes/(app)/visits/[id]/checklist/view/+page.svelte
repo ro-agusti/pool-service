@@ -65,7 +65,7 @@
 						Tasks completed
 					</p>
 					<div class="divide-y divide-border">
-						{#each checklist.tasks_completed as taskId}
+						{#each checklist.tasks_completed as taskId (taskId)}
 							<div class="px-4 py-3 flex items-center gap-3">
 								<span class="w-1.5 h-1.5 rounded-full bg-green-500 flex-shrink-0"></span>
 								<span class="text-sm text-text">{productMap?.[taskId] ?? taskId}</span>
@@ -79,7 +79,7 @@
 			<div class="bg-card border border-border rounded-xl overflow-hidden">
 				<p class="text-sm font-medium text-text px-4 py-3 border-b border-border">Water test</p>
 				<div class="divide-y divide-border">
-					{#each waterParams as param}
+					{#each waterParams as param (param.key)}
 						{@const val = (checklist as any)[param.key]}
 						{@const status = getStatus(val, param.min, param.max)}
 						{#if val != null}
@@ -108,7 +108,7 @@
 						Chemicals added
 					</p>
 					<div class="divide-y divide-border">
-						{#each checklist.chemicals_added as chem}
+						{#each checklist.chemicals_added as chem, idx (idx)}
 							<div class="px-4 py-3 flex items-center justify-between">
 								<span class="text-sm text-text">{chem.name}</span>
 								<span class="text-sm text-muted">{chem.amount} {chem.unit}</span>
@@ -123,7 +123,7 @@
 				<div class="bg-card border border-border rounded-xl p-4">
 					<p class="text-sm font-medium text-text mb-3">Photos</p>
 					<div class="grid grid-cols-3 gap-2">
-						{#each checklist.photos as url}
+						{#each checklist.photos as url, idx (idx)}
 							<a href={url} target="_blank" class="aspect-square">
 								<img src={url} alt="Visit photo" class="w-full h-full object-cover rounded-lg" />
 							</a>

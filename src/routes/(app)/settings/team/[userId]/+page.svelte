@@ -257,7 +257,7 @@
 					<div>
 						<label class="block text-xs text-muted mb-2">Working days</label>
 						<div class="flex gap-1.5 flex-wrap">
-							{#each dayLabels as label, d}
+							{#each dayLabels as label, d (label)}
 								<label class="cursor-pointer">
 									<input
 										type="checkbox"
@@ -345,7 +345,7 @@
 		<div class="mb-6">
 			<h2 class="text-base font-medium text-text mb-3">Assigned properties ({plans.length})</h2>
 			<div class="bg-card border border-border rounded-xl overflow-hidden">
-				{#each plans as plan, i}
+				{#each plans as plan, i (plan.id)}
 					<a
 						href="/customers/{plan.properties?.customers?.id}/properties/{plan.properties?.id}"
 						class="flex items-center gap-3 px-4 py-3 hover:bg-surface transition-colors {i !== 0

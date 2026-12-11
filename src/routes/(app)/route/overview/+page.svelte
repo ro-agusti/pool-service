@@ -165,7 +165,7 @@
 			</button>
 		</div>
 		<div class="grid grid-cols-7 px-2 py-2">
-			{#each weekDates as wd, i}
+			{#each weekDates as wd, i (wd.date)}
 				{@const days = WEEKDAYS_SHORT}
 				<a
 					href="/route/overview?date={wd.date}"
@@ -200,7 +200,7 @@
 	{#if technicians.length > 0}
 		<div class="bg-card border border-border rounded-xl p-3 mb-4">
 			<div class="flex flex-wrap gap-3">
-				{#each technicians as tech, i}
+				{#each technicians as tech, i (tech.id)}
 					<div class="flex items-center gap-1.5">
 						<span
 							class="w-3 h-3 rounded-full flex-shrink-0"
@@ -222,7 +222,7 @@
 			No visits scheduled for this day
 		</div>
 	{:else}
-		{#each technicians as tech, ti}
+		{#each technicians as tech, ti (tech.id)}
 			{@const techVisits = visits.filter((v: any) => v.technician_id === tech.id)}
 			{#if techVisits.length > 0}
 				<div class="mb-4">
@@ -237,7 +237,7 @@
 						>
 					</div>
 					<div class="bg-card border border-border rounded-xl overflow-hidden">
-						{#each techVisits as v, i}
+						{#each techVisits as v, i (v.id)}
 							<a
 								href="/visits/{v.id}"
 								class="flex items-center gap-3 px-4 py-3 hover:bg-surface transition-colors {i !== 0

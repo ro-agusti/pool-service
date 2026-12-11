@@ -337,7 +337,7 @@
 					<span class="text-xs font-medium text-muted text-right">Qty</span>
 					<span class="text-xs font-medium text-muted text-right">Unit price</span>
 					<span class="text-xs font-medium text-muted text-right">Total</span>
-					{#each lines as line}
+					{#each lines as line, idx (idx)}
 						<span class="text-sm text-text">{line!.name}</span>
 						<span class="text-sm text-muted text-right">{line!.qty} {line!.unit}</span>
 						<span class="text-sm text-muted text-right">${line!.unit_price.toFixed(2)}</span>

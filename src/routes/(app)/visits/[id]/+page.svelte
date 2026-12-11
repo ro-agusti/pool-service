@@ -142,7 +142,7 @@
 		<!-- Water analysis grid -->
 		<p class="text-xs font-medium text-muted uppercase tracking-wider mb-2">Water analysis</p>
 		<div class="grid grid-cols-3 gap-2 mb-4">
-			{#each waterParams as param}
+			{#each waterParams as param (param.key)}
 				{@const val = (checklist as any)[param.key]}
 				{@const status = getStatus(val, param.min, param.max)}
 				{#if val != null}
@@ -171,7 +171,7 @@
 			<div class="bg-card border border-border rounded-xl overflow-hidden mb-4">
 				{#if trendAlerts.length > 0}
 					<div class="px-4 pt-3 space-y-2">
-						{#each trendAlerts as alert}
+						{#each trendAlerts as alert, idx (idx)}
 							<div
 								class="flex items-center gap-2 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2 text-xs text-amber-700"
 							>
@@ -188,7 +188,7 @@
 						<thead>
 							<tr class="border-b border-border">
 								<th class="text-left px-4 py-2.5 text-xs font-medium text-muted"></th>
-								{#each trendPoints as tp}
+								{#each trendPoints as tp, idx (idx)}
 									<th
 										class="text-right px-3 py-2.5 text-xs font-medium {tp.isCurrent
 											? 'text-primary'
@@ -200,12 +200,12 @@
 							</tr>
 						</thead>
 						<tbody class="divide-y divide-border">
-							{#each waterParams as param}
+							{#each waterParams as param (param.key)}
 								{@const hasAnyVal = trendPoints.some((tp) => (tp.cl as any)?.[param.key] != null)}
 								{#if hasAnyVal}
 									<tr>
 										<td class="px-4 py-2.5 text-xs text-muted whitespace-nowrap">{param.label}</td>
-										{#each trendPoints as tp}
+										{#each trendPoints as tp, idx (idx)}
 											{@const val = (tp.cl as any)?.[param.key] ?? null}
 											{@const status = getStatus(val, param.min, param.max)}
 											<td class="px-3 py-2.5 text-right whitespace-nowrap">
@@ -247,7 +247,7 @@
 		{#if checklist.tasks_completed?.length}
 			<p class="text-xs font-medium text-muted uppercase tracking-wider mb-2">Tasks completed</p>
 			<div class="bg-card border border-border rounded-xl divide-y divide-border mb-4">
-				{#each checklist.tasks_completed as taskId}
+				{#each checklist.tasks_completed as taskId (taskId)}
 					<div class="px-4 py-3 flex items-center gap-3">
 						<span class="w-1.5 h-1.5 rounded-full bg-green-500 flex-shrink-0"></span>
 						<span class="text-sm text-text">{productMap?.[taskId] ?? taskId}</span>
@@ -260,7 +260,7 @@
 		{#if checklist.chemicals_added?.length}
 			<p class="text-xs font-medium text-muted uppercase tracking-wider mb-2">Chemicals added</p>
 			<div class="bg-card border border-border rounded-xl divide-y divide-border mb-4">
-				{#each checklist.chemicals_added as chem}
+				{#each checklist.chemicals_added as chem, idx (idx)}
 					<div class="px-4 py-3 flex items-center justify-between">
 						<span class="text-sm text-text">{chem.name}</span>
 						<span class="text-sm text-muted">{chem.amount} {chem.unit}</span>
@@ -281,7 +281,7 @@
 		{#if checklist.photos?.length}
 			<p class="text-xs font-medium text-muted uppercase tracking-wider mb-2">Photos</p>
 			<div class="grid grid-cols-3 gap-2 mb-4">
-				{#each checklist.photos as url}
+				{#each checklist.photos as url, idx (idx)}
 					<a href={url} target="_blank" class="aspect-square">
 						<img src={url} alt="Visit photo" class="w-full h-full object-cover rounded-xl" />
 					</a>
@@ -348,7 +348,7 @@
 
 	<!-- Pool info -->
 	<div class="bg-card border border-border rounded-xl divide-y divide-border mb-4">
-		{#each [{ label: 'Pool type', value: visit.properties?.pool_type }, { label: 'Volume', value: visit.properties?.pool_volume_litres ? `${visit.properties.pool_volume_litres.toLocaleString()}L` : null }, { label: 'Pump', value: equipment.pump }, { label: 'Filter', value: equipment.filter }, { label: 'Chlorinator', value: equipment.chlorinator }, { label: 'Notes', value: visit.properties?.notes }] as row}
+		{#each [{ label: 'Pool type', value: visit.properties?.pool_type }, { label: 'Volume', value: visit.properties?.pool_volume_litres ? `${visit.properties.pool_volume_litres.toLocaleString()}L` : null }, { label: 'Pump', value: equipment.pump }, { label: 'Filter', value: equipment.filter }, { label: 'Chlorinator', value: equipment.chlorinator }, { label: 'Notes', value: visit.properties?.notes }] as row (row.label)}
 			{#if row.value}
 				<div class="px-4 py-3 flex gap-4">
 					<span class="text-sm text-muted w-24 flex-shrink-0">{row.label}</span>

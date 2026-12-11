@@ -94,7 +94,7 @@
 								bind:value={unit}
 								class="w-full px-3 py-2 text-sm border border-border rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-primary"
 							>
-								{#each units as u}<option value={u}>{u}</option>{/each}
+								{#each units as u (u)}<option value={u}>{u}</option>{/each}
 							</select>
 						</div>
 						<div>
@@ -147,7 +147,7 @@
 		</div>
 	{:else}
 		<div class="bg-card border border-border rounded-xl overflow-hidden mb-6">
-			{#each services as p, i}
+			{#each services as p, i (p.id)}
 				{#if editingId === p.id}
 					<div class="px-4 py-3 {i !== 0 ? 'border-t border-border' : ''}">
 						<form
@@ -175,7 +175,7 @@
 										bind:value={unit}
 										class="px-3 py-1.5 text-sm border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
 									>
-										{#each units as u}<option value={u}>{u}</option>{/each}
+										{#each units as u (u)}<option value={u}>{u}</option>{/each}
 									</select>
 									<input
 										type="number"
@@ -337,7 +337,7 @@
 		</div>
 	{:else}
 		<div class="bg-card border border-border rounded-xl overflow-hidden">
-			{#each chemicals as p, i}
+			{#each chemicals as p, i (p.id)}
 				{#if editingId === p.id}
 					<div class="px-4 py-3 {i !== 0 ? 'border-t border-border' : ''}">
 						<form
@@ -365,7 +365,7 @@
 										bind:value={unit}
 										class="px-3 py-1.5 text-sm border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
 									>
-										{#each units as u}<option value={u}>{u}</option>{/each}
+										{#each units as u (u)}<option value={u}>{u}</option>{/each}
 									</select>
 									<input
 										type="number"

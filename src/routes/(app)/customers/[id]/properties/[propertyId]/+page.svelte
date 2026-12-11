@@ -126,7 +126,7 @@
 
 	<!-- Pool details -->
 	<div class="bg-card border border-border rounded-xl divide-y divide-border mb-8">
-		{#each [{ label: 'Pool type', value: property.pool_type }, { label: 'Volume', value: property.pool_volume_litres ? `${property.pool_volume_litres.toLocaleString()}L` : null }, { label: 'Notes', value: property.notes }] as row}
+		{#each [{ label: 'Pool type', value: property.pool_type }, { label: 'Volume', value: property.pool_volume_litres ? `${property.pool_volume_litres.toLocaleString()}L` : null }, { label: 'Notes', value: property.notes }] as row (row.label)}
 			{#if row.value}
 				<div class="px-4 py-3 flex gap-4">
 					<span class="text-sm text-muted w-24 flex-shrink-0">{row.label}</span>
@@ -192,7 +192,7 @@
 		{#if openServicePlan}
 			<div class="flex mb-3">
 				<div class="flex rounded-lg border border-border overflow-hidden text-xs">
-					{#each [['active', 'Active'], ['inactive', 'Inactive'], ['all', 'All']] as [val, label]}
+					{#each [['active', 'Active'], ['inactive', 'Inactive'], ['all', 'All']] as [val, label] (val)}
 						<button
 							type="button"
 							onclick={() => (filter = val as any)}
@@ -216,7 +216,7 @@
 				</div>
 			{:else}
 				<div class="bg-card border border-border rounded-xl overflow-hidden">
-					{#each filteredPlans as plan, i}
+					{#each filteredPlans as plan, i (plan.id)}
 						<div class="px-4 py-3 {i !== 0 ? 'border-t border-border' : ''}">
 							<div class="flex items-start justify-between">
 								<div>
@@ -339,12 +339,12 @@
 						onchange={(e) => (historyFilter = (e.target as HTMLSelectElement).value)}
 						class="md:hidden w-full px-3 py-2 rounded-lg border border-border bg-white text-text text-sm focus:outline-none focus:ring-2 focus:ring-primary"
 					>
-						{#each [['all', 'All'], ['completed', 'Completed'], ['in_progress', 'In progress'], ['skipped', 'Skipped'], ['cancelled', 'Cancelled'], ['pending', 'Pending']] as [val, label]}
+						{#each [['all', 'All'], ['completed', 'Completed'], ['in_progress', 'In progress'], ['skipped', 'Skipped'], ['cancelled', 'Cancelled'], ['pending', 'Pending']] as [val, label] (val)}
 							<option value={val} selected={historyFilter === val}>{label}</option>
 						{/each}
 					</select>
 					<div class="hidden md:flex rounded-lg border border-border overflow-hidden text-xs">
-						{#each [['all', 'All'], ['completed', 'Completed'], ['in_progress', 'In progress'], ['skipped', 'Skipped'], ['cancelled', 'Cancelled'], ['pending', 'Pending']] as [val, label]}
+						{#each [['all', 'All'], ['completed', 'Completed'], ['in_progress', 'In progress'], ['skipped', 'Skipped'], ['cancelled', 'Cancelled'], ['pending', 'Pending']] as [val, label] (val)}
 							<button
 								type="button"
 								onclick={() => (historyFilter = val)}
@@ -364,7 +364,7 @@
 					</div>
 				{:else}
 					<div class="bg-card border border-border rounded-xl overflow-hidden">
-						{#each filteredHistory as visit, i}
+						{#each filteredHistory as visit, i (visit.id)}
 							<a
 								href="/visits/{visit.id}?from=customer&propertyId={property.id}"
 								class="flex items-start justify-between gap-3 px-4 py-3 hover:bg-surface transition-colors {i !==

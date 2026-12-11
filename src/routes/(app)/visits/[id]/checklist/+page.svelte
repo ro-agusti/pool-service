@@ -539,7 +539,7 @@
 					<div class="px-4 py-3">
 						{#if historyAlerts.length > 0}
 							<div class="space-y-1.5 mb-3">
-								{#each historyAlerts as alert}
+								{#each historyAlerts as alert, idx (idx)}
 									<div
 										class="flex items-center gap-2 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2 text-xs text-amber-700"
 									>
@@ -555,7 +555,7 @@
 								<thead>
 									<tr class="border-b border-border">
 										<th class="text-left py-2 text-xs font-medium text-muted pr-4"></th>
-										{#each historyPoints as tp}
+										{#each historyPoints as tp, idx (idx)}
 											<th
 												class="text-right py-2 px-2 text-xs font-medium text-muted whitespace-nowrap"
 											>
@@ -565,13 +565,13 @@
 									</tr>
 								</thead>
 								<tbody class="divide-y divide-border">
-									{#each waterParams as param}
+									{#each waterParams as param (param.name)}
 										{@const hasAny = historyPoints.some((tp: any) => tp.cl?.[param.name] != null)}
 										{#if hasAny}
 											<tr>
 												<td class="py-2 text-xs text-muted pr-4 whitespace-nowrap">{param.label}</td
 												>
-												{#each historyPoints as tp}
+												{#each historyPoints as tp, idx (idx)}
 													{@const val = tp.cl?.[param.name] ?? null}
 													{@const st = getHistoryStatus(val, param.min, param.max)}
 													<td class="py-2 px-2 text-right whitespace-nowrap">
@@ -614,7 +614,7 @@
 				<div class="bg-card border border-border rounded-xl p-4">
 					<p class="text-sm font-medium text-text mb-3">Tasks</p>
 					<div class="space-y-2">
-						{#each services as svc}
+						{#each services as svc (svc.id)}
 							<label class="flex items-center justify-between gap-3 cursor-pointer py-1">
 								<div class="flex items-center gap-3">
 									<input
@@ -662,7 +662,7 @@
 					{/if}
 				</div>
 				<div class="px-4 pb-4 pt-3 space-y-3">
-					{#each waterParams as param}
+					{#each waterParams as param (param.name)}
 						{@const status = getStatus(param.name, param.min, param.max)}
 						{@const style = statusStyle[status]}
 						{@const rec = getRec(param.name, param.min, param.max, param.ideal)}
@@ -769,7 +769,7 @@
 				</button>
 				{#if openChemicals}
 					<div class="px-4 pb-4 border-t border-border pt-3 space-y-2">
-						{#each chemLines as line, i}
+						{#each chemLines as line, i (i)}
 							{#if line.product_id}
 								<div class="flex items-center gap-2">
 									<div class="flex-1 min-w-0">
@@ -816,7 +816,7 @@
 											bind:value={line.unit}
 											class="px-1 py-1.5 text-xs border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
 										>
-											{#each ['L', 'mL', 'kg', 'g', 'tabs'] as u}<option value={u}>{u}</option
+											{#each ['L', 'mL', 'kg', 'g', 'tabs'] as u (u)}<option value={u}>{u}</option
 												>{/each}
 										</select>
 										{#if parseFloat(line.amount) > 0 && parseFloat(String(line.unit_price)) > 0}
@@ -880,7 +880,7 @@
 			<div class="bg-card border border-border rounded-xl p-4">
 				<p class="text-sm font-medium text-text mb-3">Photos</p>
 				<div class="grid grid-cols-3 gap-2 mb-3">
-					{#each photos as url, i}
+					{#each photos as url, i (i)}
 						<div class="relative aspect-square">
 							<img src={url} alt="Visit photo" class="w-full h-full object-cover rounded-lg" />
 							<button

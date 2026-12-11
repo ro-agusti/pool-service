@@ -342,7 +342,7 @@
 			</button>
 		</div>
 		<div class="grid grid-cols-7 px-2 py-2">
-			{#each weekDates as wd, i}
+			{#each weekDates as wd, i (wd.date)}
 				{@const days = WEEKDAYS_SHORT}
 				<a
 					href="/route?date={wd.date}"
@@ -600,7 +600,7 @@
 		</div>
 	{:else}
 		<div class="space-y-2">
-			{#each orderedVisits as rv, i}
+			{#each orderedVisits as rv, i (rv.visit_id)}
 				{@const visit = getVisit(rv)}
 				{#if visit}
 					<div class="bg-card border border-border rounded-xl px-4 py-3">

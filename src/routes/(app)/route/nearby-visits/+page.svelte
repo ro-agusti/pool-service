@@ -163,7 +163,7 @@
 	<div bind:this={mapEl} class="w-full h-72 rounded-xl border border-border mb-4 bg-surface"></div>
 
 	<!-- Hidden forms for moving visits (triggered from map InfoWindow) -->
-	{#each nearbyVisits as v}
+	{#each nearbyVisits as v (v.id)}
 		<form id="move-form-{v.id}" method="POST" action="?/moveToDay" use:enhance class="hidden">
 			<input type="hidden" name="visitId" value={v.id} />
 			<input type="hidden" name="toDate" value={selectedDate} />
@@ -178,7 +178,7 @@
 		</div>
 	{:else}
 		<div class="space-y-2">
-			{#each nearbyVisits as v, i}
+			{#each nearbyVisits as v, i (v.id)}
 				<div
 					class="bg-card border border-border rounded-xl px-4 py-3
           {selectedVisitId === v.id ? 'ring-2 ring-primary' : ''}"
@@ -247,7 +247,7 @@
 				Today's route ({todayVisits.length} visits)
 			</h2>
 			<div class="bg-card border border-border rounded-xl overflow-hidden">
-				{#each todayVisits as v, i}
+				{#each todayVisits as v, i (v.id)}
 					<div
 						class="px-4 py-2.5 flex items-center gap-3 {i !== 0 ? 'border-t border-border' : ''}"
 					>

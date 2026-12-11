@@ -174,7 +174,7 @@
 		</div>
 
 		<div class="space-y-3">
-			{#each weeklyCoverage ?? [] as day}
+			{#each weeklyCoverage ?? [] as day (day.date)}
 				{@const dayLabel =
 					day.date === today
 						? 'Today'
@@ -226,7 +226,7 @@
 						</div>
 					{/if}
 					<div class="divide-y divide-border">
-						{#each day.techGroups as tech}
+						{#each day.techGroups as tech (tech.techId)}
 							{#if tech.worksThisDay || tech.visits > 0}
 								<div
 									class="px-4 py-2.5 flex items-start gap-3 {!tech.worksThisDay && tech.visits > 0
@@ -289,7 +289,7 @@
 				>
 			</div>
 			<div class="bg-card border border-border rounded-xl overflow-hidden">
-				{#each backlog as visit, i}
+				{#each backlog as visit, i (visit.id)}
 					<div class="px-4 py-3 {i !== 0 ? 'border-t border-border' : ''}">
 						<div class="flex items-start justify-between gap-3">
 							<div class="min-w-0">
@@ -355,12 +355,12 @@
 				</button>
 			</div>
 			<div class="grid grid-cols-7 border-b border-border">
-				{#each days as d}
+				{#each days as d (d)}
 					<div class="py-2 text-center text-xs text-muted font-medium">{d}</div>
 				{/each}
 			</div>
 			<div class="grid grid-cols-7">
-				{#each monthGrid as cell, i}
+				{#each monthGrid as cell, i (i)}
 					{#if cell === null}
 						<div
 							class="min-h-[52px] {i % 7 !== 6
@@ -423,7 +423,7 @@
 				</p>
 			</div>
 			<div class="space-y-2 mb-6">
-				{#each visits as visit}
+				{#each visits as visit (visit.id)}
 					<a
 						href="/visits/{visit.id}"
 						class="flex items-center gap-3 bg-card border border-border rounded-xl px-4 py-3"
@@ -496,7 +496,7 @@
 				</button>
 			</div>
 			<div class="grid grid-cols-7 px-2 py-2">
-				{#each weekDates as wd, i}
+				{#each weekDates as wd, i (wd.date)}
 					<button
 						onclick={() => goto(`?date=${wd.date}`)}
 						class="flex flex-col items-center gap-1 py-1.5 rounded-lg transition-colors {wd.date ===
@@ -543,7 +543,7 @@
 			</div>
 		{:else}
 			<div class="space-y-3 mb-6">
-				{#each visits as visit}
+				{#each visits as visit (visit.id)}
 					<div class="bg-card border border-border rounded-xl overflow-hidden">
 						<!-- Visit info -->
 						{#if visit.status === 'in_progress' || visit.status === 'completed'}
@@ -693,7 +693,7 @@
 												bind:value={rescheduleTechId}
 												class="w-full px-3 py-2 text-sm border border-border rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-primary"
 											>
-												{#each technicians ?? [] as tech}
+												{#each technicians ?? [] as tech (tech.id)}
 													<option value={tech.id}>{tech.name}</option>
 												{/each}
 											</select>
@@ -766,7 +766,7 @@
 				>
 			</div>
 			<div class="bg-card border border-border rounded-xl overflow-hidden">
-				{#each backlog as visit, i}
+				{#each backlog as visit, i (visit.id)}
 					<div class="px-4 py-3 {i !== 0 ? 'border-t border-border' : ''}">
 						<div class="flex items-start justify-between gap-3">
 							<div class="min-w-0">

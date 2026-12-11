@@ -75,7 +75,7 @@
 			</div>
 
 			<div class="grid grid-cols-2 gap-3">
-				{#each navItems as item}
+				{#each navItems as item (item.href)}
 					<a
 						href={item.href}
 						class="bg-card border border-border rounded-2xl p-5 hover:bg-surface transition-colors flex flex-col gap-3"

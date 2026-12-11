@@ -158,7 +158,7 @@
 			{/if}
 			{#each [{ label: 'Business name', value: orgSettings.business_name }, { label: 'ABN', value: orgSettings.abn }, { label: 'Phone', value: orgSettings.phone }, { label: 'Email', value: orgSettings.email }, { label: 'Address', value: [orgSettings.address, orgSettings.suburb, orgSettings.state, orgSettings.postcode]
 							.filter(Boolean)
-							.join(', ') }] as row}
+							.join(', ') }] as row (row.label)}
 				{#if row.value}
 					<div class="px-4 py-3 flex gap-4 border-b border-border last:border-0">
 						<span class="text-sm text-muted w-32 flex-shrink-0">{row.label}</span>
@@ -324,7 +324,7 @@
 							bind:this={stateSelect}
 							class="w-full px-3 py-2 text-sm border border-border rounded-lg bg-white text-text focus:outline-none focus:ring-2 focus:ring-primary"
 						>
-							{#each AU_STATES as s}
+							{#each AU_STATES as s (s)}
 								<option value={s} selected={orgSettings?.state === s}>{s}</option>
 							{/each}
 						</select>

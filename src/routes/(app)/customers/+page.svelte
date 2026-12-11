@@ -134,7 +134,7 @@
 
 			<!-- Contact list -->
 			<div class="divide-y divide-border max-h-64 overflow-y-auto">
-				{#each data.newXeroContacts as contact}
+				{#each data.newXeroContacts as contact (contact.xeroId)}
 					<label
 						class="flex items-center gap-3 px-4 py-2.5 hover:bg-surface cursor-pointer transition-colors"
 					>
@@ -180,7 +180,7 @@
 						}}
 					>
 						<!-- Pass selected IDs -->
-						{#each [...selectedIds] as id}
+						{#each [...selectedIds] as id (id)}
 							<input type="hidden" name="contactIds" value={id} />
 						{/each}
 						<!-- Pass all contact data as JSON maps -->
@@ -262,7 +262,7 @@
 		</div>
 	{:else}
 		<div class="bg-card border border-border rounded-xl overflow-hidden">
-			{#each data.customers as customer, i}
+			{#each data.customers as customer, i (customer.id)}
 				<a
 					href="/customers/{customer.id}"
 					class="flex items-center justify-between px-4 py-3 hover:bg-surface transition-colors

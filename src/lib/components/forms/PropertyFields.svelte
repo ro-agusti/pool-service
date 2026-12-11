@@ -120,7 +120,7 @@
 	<div>
 		<label for="state" class="form-label">State</label>
 		<select id="state" name="state" bind:this={stateSelect} class="form-input">
-			{#each AU_STATES as s}
+			{#each AU_STATES as s (s)}
 				<option value={s} selected={values.state === s}>{s}</option>
 			{/each}
 		</select>
@@ -146,7 +146,7 @@
 		<label for="pool_type" class="form-label">Pool type</label>
 		<select id="pool_type" name="pool_type" class="form-input">
 			<option value="">— Select —</option>
-			{#each POOL_TYPES as t}
+			{#each POOL_TYPES as t (t)}
 				<option value={t} selected={values.pool_type === t}>{capitalize(t)}</option>
 			{/each}
 		</select>

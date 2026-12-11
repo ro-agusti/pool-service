@@ -279,7 +279,7 @@
 	{#if technicians.length > 0}
 		<div class="bg-card border border-border rounded-xl p-3 mb-4">
 			<div class="flex flex-wrap gap-3">
-				{#each technicians as tech, i}
+				{#each technicians as tech, i (tech.id)}
 					<div class="flex items-center gap-1.5">
 						<span
 							class="w-3 h-3 rounded-full flex-shrink-0"
@@ -346,7 +346,7 @@
 			{:else}
 				<!-- Load summary per tech -->
 				<div class="flex gap-3 mb-3 flex-wrap">
-					{#each technicians as tech, i}
+					{#each technicians as tech, i (tech.id)}
 						{@const count = previewLoad()[tech.id] ?? 0}
 						<div class="flex items-center gap-1.5">
 							<span
@@ -362,7 +362,7 @@
 
 				<!-- Changes list -->
 				<div class="space-y-2 mb-4 max-h-56 overflow-y-auto">
-					{#each changes as a}
+					{#each changes as a (a.propertyId)}
 						{@const prop = properties.find((p: any) => p.id === a.propertyId)}
 						<label class="flex items-start gap-3 cursor-pointer">
 							<input
@@ -512,7 +512,7 @@
 							bind:value={selectedTechId}
 							class="flex-1 px-3 py-2 text-sm border border-border rounded-lg bg-white text-text focus:outline-none focus:ring-2 focus:ring-primary"
 						>
-							{#each technicians as tech}
+							{#each technicians as tech (tech.id)}
 								<option value={tech.id}>{tech.name}</option>
 							{/each}
 						</select>

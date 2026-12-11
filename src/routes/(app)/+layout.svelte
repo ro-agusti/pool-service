@@ -51,7 +51,7 @@
 				<span class="font-semibold text-text">ClearWave</span>
 			</a>
 			<nav class="flex items-center gap-1">
-				{#each navItems as item}
+				{#each navItems as item (item.href)}
 					<a
 						href={item.href}
 						class="px-3 py-1.5 text-sm rounded-lg transition-colors
@@ -99,7 +99,7 @@
 		class="md:hidden fixed bottom-0 left-0 right-0 bg-card border-t border-border px-2 py-2 z-50"
 	>
 		<div class="flex items-center justify-around">
-			{#each navItems as item}
+			{#each navItems as item (item.href)}
 				<a
 					href={item.href}
 					class="flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-xl transition-colors

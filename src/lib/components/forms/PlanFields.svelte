@@ -33,7 +33,7 @@
 <div>
 	<label for="recurrence" class="form-label">Recurrence</label>
 	<select id="recurrence" name="recurrence" required class="form-input">
-		{#each RECURRENCES as r}
+		{#each RECURRENCES as r (r)}
 			<option value={r} selected={values.recurrence === r}>{capitalize(r)}</option>
 		{/each}
 	</select>
@@ -43,7 +43,7 @@
 	<div>
 		<label for="preferred_day_of_week" class="form-label">Preferred day</label>
 		<select id="preferred_day_of_week" name="preferred_day_of_week" required class="form-input">
-			{#each WEEKDAYS as day, i}
+			{#each WEEKDAYS as day, i (day)}
 				<option value={i} selected={values.preferred_day_of_week === i}>{day}</option>
 			{/each}
 		</select>
@@ -51,7 +51,7 @@
 	<div>
 		<label for="preferred_time" class="form-label">Preferred time</label>
 		<select id="preferred_time" name="preferred_time" required class="form-input">
-			{#each PLAN_TIME_SLOTS as t}
+			{#each PLAN_TIME_SLOTS as t (t)}
 				<option value={t} selected={selectedTime === t}>{formatTime(t)}</option>
 			{/each}
 		</select>
@@ -76,7 +76,7 @@
 	<div>
 		<label for="technician_id" class="form-label">Technician</label>
 		<select id="technician_id" name="technician_id" required class="form-input">
-			{#each technicians as tech}
+			{#each technicians as tech (tech.id)}
 				<option value={tech.id} selected={values.technician_id === tech.id}>{tech.name}</option>
 			{/each}
 		</select>
@@ -97,7 +97,7 @@
 <div class="border-t border-border pt-4">
 	<p class="text-sm font-medium text-text mb-3">Pool equipment</p>
 	<div class="space-y-3">
-		{#each equipmentFields as field}
+		{#each equipmentFields as field (field.key)}
 			<div>
 				<label for={field.key} class="block text-xs font-medium text-muted mb-1"
 					>{field.label}</label

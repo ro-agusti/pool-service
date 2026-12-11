@@ -100,7 +100,7 @@
 
 	<!-- Details -->
 	<div class="bg-card border border-border rounded-xl divide-y divide-border">
-		{#each [{ label: 'Email', value: customer.email }, { label: 'Phone', value: customer.phone }, { label: 'Notes', value: customer.notes }] as row}
+		{#each [{ label: 'Email', value: customer.email }, { label: 'Phone', value: customer.phone }, { label: 'Notes', value: customer.notes }] as row (row.label)}
 			{#if row.value}
 				<div class="px-4 py-3 flex gap-4">
 					<span class="text-sm text-muted w-20 flex-shrink-0">{row.label}</span>
@@ -129,7 +129,7 @@
 		</div>
 	{:else}
 		<div class="bg-card border border-border rounded-xl overflow-hidden">
-			{#each properties as property, i}
+			{#each properties as property, i (property.id)}
 				<div class="px-4 py-3 {i !== 0 ? 'border-t border-border' : ''}">
 					<a
 						href="/customers/{customer.id}/properties/{property.id}"
@@ -259,7 +259,7 @@
 			{#if data.invoices.filter((i: any) => i.status === 'pending' || i.status === 'overdue').length > 0}
 				<p class="text-xs font-medium text-muted uppercase tracking-wider mb-2">Pending</p>
 				<div class="bg-card border border-border rounded-xl overflow-hidden mb-4">
-					{#each data.invoices.filter((i: any) => i.status === 'pending' || i.status === 'overdue') as inv, idx}
+					{#each data.invoices.filter((i: any) => i.status === 'pending' || i.status === 'overdue') as inv, idx (inv.id)}
 						<a
 							href="/visits/{inv.visits?.id ?? ''}/invoice?from=customer&customerId={customer.id}"
 							class="flex items-center justify-between px-4 py-3 hover:bg-surface transition-colors {idx !==
@@ -299,7 +299,7 @@
 			{#if data.invoices.filter((i: any) => i.status === 'paid').length > 0}
 				<p class="text-xs font-medium text-muted uppercase tracking-wider mb-2">Paid</p>
 				<div class="bg-card border border-border rounded-xl overflow-hidden">
-					{#each data.invoices.filter((i: any) => i.status === 'paid') as inv, idx}
+					{#each data.invoices.filter((i: any) => i.status === 'paid') as inv, idx (inv.id)}
 						<a
 							href="/visits/{inv.visits?.id ?? ''}/invoice?from=customer&customerId={customer.id}"
 							class="flex items-center justify-between px-4 py-3 hover:bg-surface transition-colors {idx !==
