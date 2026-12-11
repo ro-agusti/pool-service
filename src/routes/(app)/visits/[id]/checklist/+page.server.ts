@@ -1,6 +1,7 @@
 import { redirect, error } from '@sveltejs/kit'
 import type { PageServerLoad, Actions } from './$types'
 import { supabaseAdmin as admin } from '$lib/server/supabase-admin'
+import { todayISO } from '$lib/utils/dates'
 
 export const load: PageServerLoad = async ({ locals, params, url }) => {
 
@@ -35,7 +36,7 @@ const { data: historyRaw } = await admin
   .eq('org_id', locals.user!.org_id)
   .eq('status', 'completed')
   .neq('id', params.id)
-  .lt('scheduled_date', new Date().toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' }))
+  .lt('scheduled_date', todayISO())
   .order('scheduled_date', { ascending: false })
   .limit(3)
 

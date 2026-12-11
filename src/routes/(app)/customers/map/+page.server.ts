@@ -4,6 +4,8 @@ import { PUBLIC_GOOGLE_MAPS_KEY } from '$env/static/public';
 import { fail, redirect } from '@sveltejs/kit';
 import { allBelongToOrg, belongsToOrg } from '$lib/server/guards';
 import { supabaseAdmin as admin } from '$lib/server/supabase-admin';
+import { generatePlanVisits } from '$lib/server/visits';
+import { todayISO } from '$lib/utils/dates';
 
 // ─── Haversine distance in km ─────────────────────────────────────────────────
 function haversine(lat1: number, lng1: number, lat2: number, lng2: number): number {
@@ -170,7 +172,7 @@ export const actions: Actions = {
 
 		await admin.from('service_plans').update({ technician_id: technicianId }).eq('id', planId);
 
-		const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' });
+		const todayStr = todayISO();
 		await admin
 			.from('visits')
 			.delete()
@@ -178,18 +180,16 @@ export const actions: Actions = {
 			.eq('status', 'pending')
 			.gte('scheduled_date', todayStr);
 
-		const generateFrom = plan.start_date > todayStr ? plan.start_date : todayStr;
-		await generateVisits(
+		await generatePlanVisits({
 			planId,
-			plan.property_id,
+			propertyId: plan.property_id,
 			orgId,
 			technicianId,
-			plan.recurrence,
-			plan.preferred_day_of_week,
-			plan.preferred_time,
-			generateFrom,
-			admin
-		);
+			recurrence: plan.recurrence,
+			dayOfWeek: plan.preferred_day_of_week,
+			time: plan.preferred_time,
+			startDate: plan.start_date
+		});
 	},
 
 // 	computeAutoAssign: async ({ request }) => {
@@ -227,7 +227,7 @@ export const actions: Actions = {
 			return fail(400, { error: 'Invalid technician' });
 		}
 
-		const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' });
+		const todayStr = todayISO();
 
 		for (const rec of assignments) {
 			const { data: plan } = await admin
@@ -249,99 +249,16 @@ export const actions: Actions = {
 				.eq('status', 'pending')
 				.gte('scheduled_date', todayStr);
 
-			const generateFrom = plan.start_date > todayStr ? plan.start_date : todayStr;
-			await generateVisits(
-				rec.planId,
-				plan.property_id,
+			await generatePlanVisits({
+				planId: rec.planId,
+				propertyId: plan.property_id,
 				orgId,
-				rec.technicianId,
-				plan.recurrence,
-				plan.preferred_day_of_week,
-				plan.preferred_time,
-				generateFrom,
-				admin
-			);
+				technicianId: rec.technicianId,
+				recurrence: plan.recurrence,
+				dayOfWeek: plan.preferred_day_of_week,
+				time: plan.preferred_time,
+				startDate: plan.start_date
+			});
 		}
 	}
 };
-
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-
-function dowOf(y: number, m: number, d: number): number {
-	const t = [0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4];
-	const yr = m < 3 ? y - 1 : y;
-	const dow =
-		(yr + Math.floor(yr / 4) - Math.floor(yr / 100) + Math.floor(yr / 400) + t[m - 1] + d) % 7;
-	return (dow + 6) % 7;
-}
-
-function addDays(y: number, m: number, d: number, days: number): [number, number, number] {
-	const months = [0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-	const isLeap = (yr: number) => yr % 4 === 0 && (yr % 100 !== 0 || yr % 400 === 0);
-	d += days;
-	while (true) {
-		const dim = months[m] + (m === 2 && isLeap(y) ? 1 : 0);
-		if (d <= dim) break;
-		d -= dim;
-		m++;
-		if (m > 12) {
-			m = 1;
-			y++;
-		}
-	}
-	return [y, m, d];
-}
-
-function toStr(y: number, m: number, d: number): string {
-	return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-}
-
-function compareDate(
-	ay: number,
-	am: number,
-	ad: number,
-	by: number,
-	bm: number,
-	bd: number
-): number {
-	if (ay !== by) return ay - by;
-	if (am !== bm) return am - bm;
-	return ad - bd;
-}
-
-async function generateVisits(
-	planId: string,
-	propertyId: string,
-	orgId: string,
-	technicianId: string,
-	recurrence: string,
-	targetDow: number,
-	time: string,
-	startDate: string,
-	admin: any
-) {
-	const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' });
-	const [ty, tm, td] = todayStr.split('-').map(Number);
-	const [ly, lm, ld] = addDays(ty, tm, td, 42);
-	const [sy, sm, sd] = startDate.split('-').map(Number);
-	let [cy, cm, cd] = compareDate(sy, sm, sd, ty, tm, td) >= 0 ? [sy, sm, sd] : [ty, tm, td];
-	const offset = (targetDow - dowOf(cy, cm, cd) + 7) % 7;
-	if (offset > 0) [cy, cm, cd] = addDays(cy, cm, cd, offset);
-	if (compareDate(cy, cm, cd, ly, lm, ld) > 0) return;
-	const intervalDays = recurrence === 'weekly' ? 7 : recurrence === 'fortnightly' ? 14 : 28;
-	const visits: any[] = [];
-	while (compareDate(cy, cm, cd, ly, lm, ld) <= 0) {
-		visits.push({
-			org_id: orgId,
-			property_id: propertyId,
-			service_plan_id: planId,
-			technician_id: technicianId,
-			type: 'recurring',
-			scheduled_date: toStr(cy, cm, cd),
-			scheduled_time: time,
-			status: 'pending'
-		});
-		[cy, cm, cd] = addDays(cy, cm, cd, intervalDays);
-	}
-	if (visits.length > 0) await admin.from('visits').insert(visits);
-}

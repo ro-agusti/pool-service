@@ -2,52 +2,15 @@ import type { PageServerLoad, Actions } from './$types';
 import { PUBLIC_GOOGLE_MAPS_KEY } from '$env/static/public';
 import { redirect } from '@sveltejs/kit';
 import { supabaseAdmin as admin } from '$lib/server/supabase-admin';
+import { todayISO, weekOf } from '$lib/utils/dates';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
-	const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' });
+	const today = todayISO();
 	const selectedDate = url.searchParams.get('date') ?? today;
-
-	function dowOf(dateStr: string): number {
-		const [y, m, d] = dateStr.split('-').map(Number);
-		const t = [0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4];
-		const yr = m < 3 ? y - 1 : y;
-		const dow =
-			(yr + Math.floor(yr / 4) - Math.floor(yr / 100) + Math.floor(yr / 400) + t[m - 1] + d) % 7;
-		return (dow + 6) % 7;
-	}
-
-	function addDaysToStr(dateStr: string, days: number): string {
-		const [y, m, d] = dateStr.split('-').map(Number);
-		const months = [0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-		const isLeap = (yr: number) => yr % 4 === 0 && (yr % 100 !== 0 || yr % 400 === 0);
-		let cy = y,
-			cm = m,
-			cd = d + days;
-		while (cd < 1) {
-			cm--;
-			if (cm < 1) {
-				cm = 12;
-				cy--;
-			}
-			cd += months[cm] + (cm === 2 && isLeap(cy) ? 1 : 0);
-		}
-		while (true) {
-			const dim = months[cm] + (cm === 2 && isLeap(cy) ? 1 : 0);
-			if (cd <= dim) break;
-			cd -= dim;
-			cm++;
-			if (cm > 12) {
-				cm = 1;
-				cy++;
-			}
-		}
-		return `${cy}-${String(cm).padStart(2, '0')}-${String(cd).padStart(2, '0')}`;
-	}
 
 	const isAdmin = locals.user!.role === 'admin';
 
-	const mondayStr = addDaysToStr(selectedDate, -dowOf(selectedDate));
-	const weekDays = Array.from({ length: 7 }, (_, i) => addDaysToStr(mondayStr, i));
+	const weekDays = weekOf(selectedDate);
 
 	const weekQuery = locals.supabase
 		.from('visits')

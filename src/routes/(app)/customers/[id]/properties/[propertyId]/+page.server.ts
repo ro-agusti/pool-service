@@ -1,6 +1,7 @@
 import { error } from '@sveltejs/kit'
 import type { PageServerLoad } from './$types'
 import { supabaseAdmin as admin } from '$lib/server/supabase-admin'
+import { todayISO } from '$lib/utils/dates'
 
 export const load: PageServerLoad = async ({ locals, params }) => {
 
@@ -37,7 +38,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
     .select('id, scheduled_date, scheduled_time, status')
     .eq('property_id', params.propertyId)
     .eq('status', 'pending')
-    .gte('scheduled_date', new Date().toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' }))
+    .gte('scheduled_date', todayISO())
     .order('scheduled_date')
     .limit(1)
     .maybeSingle()

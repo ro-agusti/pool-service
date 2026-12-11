@@ -3,6 +3,7 @@
   import { enhance } from '$app/forms'
   import { goto } from '$app/navigation'
   import type { PageData } from './$types'
+  import { daysInMonth, addDays, dayOfWeek } from '$lib/utils/dates'
 
   let { data }: { data: PageData } = $props()
   let { visits, backlog, selectedDate, today, weekDates, weeklyCoverage, monthMap, monthYear, technicians } = $derived(data)
@@ -53,30 +54,10 @@
     return tmp.toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' })
   }
 
-  function addDaysToStr(dateStr: string, days: number): string {
-    const [y, m, d] = dateStr.split('-').map(Number)
-    const months = [0,31,28,31,30,31,30,31,31,30,31,30,31]
-    const isLeap = (yr: number) => yr % 4 === 0 && (yr % 100 !== 0 || yr % 400 === 0)
-    let cy = y, cm = m, cd = d + days
-    while (cd < 1) { cm--; if (cm < 1) { cm = 12; cy-- } cd += months[cm] + (cm === 2 && isLeap(cy) ? 1 : 0) }
-    while (true) { const dim = months[cm] + (cm === 2 && isLeap(cy) ? 1 : 0); if (cd <= dim) break; cd -= dim; cm++; if (cm > 12) { cm = 1; cy++ } }
-    return `${cy}-${String(cm).padStart(2,'0')}-${String(cd).padStart(2,'0')}`
-  }
-
-  function dowOf(dateStr: string): number {
-    const [y, m, d] = dateStr.split('-').map(Number)
-    const t = [0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4]
-    const yr = m < 3 ? y - 1 : y
-    const dow = (yr + Math.floor(yr/4) - Math.floor(yr/100) + Math.floor(yr/400) + t[m-1] + d) % 7
-    return (dow + 6) % 7
-  }
-
   let monthGrid = $derived.by(() => {
     const { year: y, month: m } = monthYear
-    const daysInMonth = [0,31,28,31,30,31,30,31,31,30,31,30,31]
-    const isLeap = (yr: number) => yr % 4 === 0 && (yr % 100 !== 0 || yr % 400 === 0)
-    const dim = daysInMonth[m] + (m === 2 && isLeap(y) ? 1 : 0)
-    const firstDay = dowOf(`${y}-${String(m).padStart(2,'0')}-01`)
+    const dim = daysInMonth(y, m)
+    const firstDay = dayOfWeek(`${y}-${String(m).padStart(2,'0')}-01`)
     const cells: (string | null)[] = Array(firstDay).fill(null)
     for (let d = 1; d <= dim; d++) {
       cells.push(`${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`)
@@ -86,7 +67,7 @@
   })
 
   function changeWeek(offset: number) {
-    goto(`?date=${addDaysToStr(selectedDate, offset * 7)}`)
+    goto(`?date=${addDays(selectedDate, offset * 7)}`)
   }
 
   function changeMonth(offset: number) {

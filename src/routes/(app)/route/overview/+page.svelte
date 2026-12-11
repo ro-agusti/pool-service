@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import type { PageData } from './$types'
+  import { addDays } from '$lib/utils/dates'
 
   let { data }: { data: PageData } = $props()
   let { visits, technicians, selectedDate, today, weekDates, googleMapsKey } = $derived(data)
@@ -35,13 +36,7 @@
   }
 
   function changeWeek(offset: number) {
-    const [y, m, d] = selectedDate.split('-').map(Number)
-    const months = [0,31,28,31,30,31,30,31,31,30,31,30,31]
-    const isLeap = (yr: number) => yr % 4 === 0 && (yr % 100 !== 0 || yr % 400 === 0)
-    let cy = y, cm = m, cd = d + offset * 7
-    while (cd < 1) { cm--; if (cm < 1) { cm = 12; cy-- } cd += months[cm] + (cm === 2 && isLeap(cy) ? 1 : 0) }
-    while (true) { const dim = months[cm] + (cm === 2 && isLeap(cy) ? 1 : 0); if (cd <= dim) break; cd -= dim; cm++; if (cm > 12) { cm = 1; cy++ } }
-    const newDate = `${cy}-${String(cm).padStart(2,'0')}-${String(cd).padStart(2,'0')}`
+    const newDate = addDays(selectedDate, offset * 7)
     window.location.href = `/route/overview?date=${newDate}`
   }
 

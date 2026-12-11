@@ -3,9 +3,10 @@ import { fail } from '@sveltejs/kit';
 import { belongsToOrg } from '$lib/server/guards';
 import type { Actions, PageServerLoad } from './$types';
 import { supabaseAdmin as admin } from '$lib/server/supabase-admin';
+import { todayISO } from '$lib/utils/dates';
 
 export const load: PageServerLoad = async ({ locals }) => {
-	const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' });
+	const today = todayISO();
 	const { data: team } = await admin
 		.from('users')
 		.select('id, name, email, role, phone, address, working_days, active, away_from, away_to')

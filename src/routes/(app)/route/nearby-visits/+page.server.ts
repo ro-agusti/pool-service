@@ -2,20 +2,7 @@ import type { PageServerLoad, Actions } from './$types'
 import { PUBLIC_GOOGLE_MAPS_KEY } from '$env/static/public'
 import { fail, redirect } from '@sveltejs/kit'
 import { supabaseAdmin as admin } from '$lib/server/supabase-admin'
-
-function addDaysToStr(dateStr: string, days: number): string {
-  const [y, m, d] = dateStr.split('-').map(Number)
-  const months = [0,31,28,31,30,31,30,31,31,30,31,30,31]
-  const isLeap = (yr: number) => yr % 4 === 0 && (yr % 100 !== 0 || yr % 400 === 0)
-  let cy = y, cm = m, cd = d + days
-  while (true) {
-    const dim = months[cm] + (cm === 2 && isLeap(cy) ? 1 : 0)
-    if (cd <= dim) break
-    cd -= dim; cm++
-    if (cm > 12) { cm = 1; cy++ }
-  }
-  return `${cy}-${String(cm).padStart(2,'0')}-${String(cd).padStart(2,'0')}`
-}
+import { todayISO, addDays } from '$lib/utils/dates'
 
 function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
   const R = 6371
@@ -28,7 +15,7 @@ function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): nu
 }
 
 export const load: PageServerLoad = async ({ locals, url }) => {
-  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' })
+  const today = todayISO()
   const selectedDate = url.searchParams.get('date') ?? today
   const radiusKm = 20
 
@@ -56,7 +43,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
   }
 
   // Visitas de los próximos 3 días
-  const futureDates = [1, 2, 3].map(i => addDaysToStr(selectedDate, i))
+  const futureDates = [1, 2, 3].map(i => addDays(selectedDate, i))
 
   const { data: futureVisits } = await locals.supabase
     .from('visits')
