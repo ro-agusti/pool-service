@@ -131,7 +131,9 @@ function computeAutoAssign() {
     if (activeTechs.length === 0) return
 
     const activeIds = new Set(activeTechs.map((t: any) => t.id))
-    const propertiesWithPlan = properties.filter((p: any) => p.active_plan && p.lat && p.lng)
+    const propertiesWithPlan = properties.flatMap((p) =>
+      p.active_plan && p.lat && p.lng ? [{ ...p, active_plan: p.active_plan, lat: p.lat, lng: p.lng }] : []
+    )
     const loadMap: Record<string, number> = Object.fromEntries(activeTechs.map((t: any) => [t.id, 0]))
 
     // Hardest to assign first (fewest eligible techs)

@@ -30,7 +30,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     if (customerIds.length === 0) return { customers: [], search, newXeroContacts: [] }
     let query = locals.supabase
       .from('customers')
-      .select('id, name, email, phone, created_at')
+      .select('id, name, email, phone, created_at, xero_contact_id')
       .in('id', customerIds)
       .order('name')
     if (search) query = query.ilike('name', `%${search}%`)
