@@ -2,6 +2,7 @@
 	import { PLAN_TIME_SLOTS, RECURRENCES, WEEKDAYS } from '$lib/constants';
 	import { capitalize, formatTime } from '$lib/utils/format';
 	import type { PoolEquipment } from '$lib/database';
+	import { dayOffReason } from '$lib/utils/availability';
 
 	type PlanValues = {
 		recurrence?: string | null;
@@ -14,7 +15,7 @@
 
 	interface Props {
 		values?: PlanValues;
-		technicians: { id: string; name: string | null }[];
+		technicians: { id: string; name: string | null; working_days: number[] | null }[];
 		/** Shown (and submitted) only when creating a plan. */
 		startDate?: string;
 	}
@@ -22,6 +23,17 @@
 	let { values = {}, technicians, startDate }: Props = $props();
 
 	const selectedTime = $derived(values.preferred_time?.slice(0, 5) ?? '09:00');
+
+	// Initial values only; the selects own them after mount.
+	// svelte-ignore state_referenced_locally
+	let dayOfWeek = $state(values.preferred_day_of_week ?? 0);
+	// svelte-ignore state_referenced_locally
+	let technicianId = $state(values.technician_id ?? technicians[0]?.id ?? '');
+
+	const conflict = $derived.by(() => {
+		const tech = technicians.find((t) => t.id === technicianId);
+		return tech ? dayOffReason(tech, dayOfWeek) : null;
+	});
 
 	const equipmentFields = [
 		{ key: 'pump', label: 'Pump', placeholder: 'e.g. Pentair WhisperFlo 1.5HP' },
@@ -42,9 +54,15 @@
 <div class="grid grid-cols-2 gap-3">
 	<div>
 		<label for="preferred_day_of_week" class="form-label">Preferred day</label>
-		<select id="preferred_day_of_week" name="preferred_day_of_week" required class="form-input">
+		<select
+			id="preferred_day_of_week"
+			name="preferred_day_of_week"
+			required
+			class="form-input"
+			bind:value={dayOfWeek}
+		>
 			{#each WEEKDAYS as day, i (day)}
-				<option value={i} selected={values.preferred_day_of_week === i}>{day}</option>
+				<option value={i}>{day}</option>
 			{/each}
 		</select>
 	</div>
@@ -75,11 +93,33 @@
 {#if technicians.length > 0}
 	<div>
 		<label for="technician_id" class="form-label">Technician</label>
-		<select id="technician_id" name="technician_id" required class="form-input">
+		<select
+			id="technician_id"
+			name="technician_id"
+			required
+			class="form-input"
+			bind:value={technicianId}
+		>
 			{#each technicians as tech (tech.id)}
-				<option value={tech.id} selected={values.technician_id === tech.id}>{tech.name}</option>
+				<option value={tech.id}
+					>{tech.name}{dayOffReason(tech, dayOfWeek)
+						? ` (doesn't work ${WEEKDAYS[dayOfWeek]}s)`
+						: ''}</option
+				>
 			{/each}
 		</select>
+		{#if conflict}
+			<div
+				role="alert"
+				class="mt-2 px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-800"
+			>
+				<p class="font-medium">⚠️ Scheduling conflict</p>
+				<p class="mt-0.5">
+					{conflict}. Every visit generated for this plan will land on their day off. Pick another
+					day or technician.
+				</p>
+			</div>
+		{/if}
 	</div>
 {/if}
 

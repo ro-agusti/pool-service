@@ -5,6 +5,7 @@
 	import type { PageData } from './$types';
 	import { WEEKDAYS_SHORT } from '$lib/constants';
 	import { kmBetween } from '$lib/utils/geo';
+	import { formatWorkingDays, worksOnDay } from '$lib/utils/availability';
 	import { toggled } from '$lib/utils/sets';
 	import { circleIcon, latLng, loadGoogleMaps } from '$lib/google-maps';
 
@@ -134,10 +135,10 @@
 			// Hardest to assign first (fewest eligible techs)
 			const sorted = [...propertiesWithPlan].sort((a, b) => {
 				const eligA = activeTechs.filter((t) =>
-					(t.working_days ?? [1, 2, 3, 4, 5]).includes(a.active_plan.preferred_day_of_week + 1)
+					worksOnDay(t.working_days, a.active_plan.preferred_day_of_week)
 				).length;
 				const eligB = activeTechs.filter((t) =>
-					(t.working_days ?? [1, 2, 3, 4, 5]).includes(b.active_plan.preferred_day_of_week + 1)
+					worksOnDay(t.working_days, b.active_plan.preferred_day_of_week)
 				).length;
 				return eligA - eligB;
 			});
@@ -148,9 +149,7 @@
 				const dow = prop.active_plan.preferred_day_of_week;
 				const currentTechId = prop.active_plan.technician_id ?? null;
 
-				const eligible = activeTechs.filter((t) =>
-					(t.working_days ?? [1, 2, 3, 4, 5]).includes(dow + 1)
-				);
+				const eligible = activeTechs.filter((t) => worksOnDay(t.working_days, dow));
 				if (eligible.length === 0) continue;
 
 				const ranked = eligible
@@ -282,7 +281,7 @@
 						<span class="text-xs text-text">{tech.name}</span>
 						{#if tech.working_days}
 							<span class="text-xs text-muted">
-								({(tech.working_days as number[]).map((d: number) => dayLabels[d]).join(', ')})
+								({formatWorkingDays(tech.working_days)})
 							</span>
 						{/if}
 					</div>

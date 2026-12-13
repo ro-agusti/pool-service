@@ -8,6 +8,7 @@
 	import StatusBadge from '$lib/components/StatusBadge.svelte';
 	import { formatTime, formatRecurrence } from '$lib/utils/format';
 	import { WEEKDAYS_SHORT } from '$lib/constants';
+	import { dayOffReasonOn } from '$lib/utils/availability';
 
 	let { data }: { data: PageData } = $props();
 	let {
@@ -25,6 +26,16 @@
 	let rescheduleVisitId = $state<string | null>(null);
 	let rescheduleDate = $state('');
 	let rescheduleTechId = $state('');
+	let rescheduleConflict = $derived.by(() => {
+		const tech = technicians.find((t) => t.id === rescheduleTechId);
+		return tech ? dayOffReasonOn(tech, rescheduleDate) : null;
+	});
+
+	/** Conflict if a backlog visit is moved to the selected day with its current technician. */
+	function moveConflict(technicianId: string | null): string | null {
+		const tech = technicians.find((t) => t.id === technicianId);
+		return tech ? dayOffReasonOn(tech, selectedDate) : null;
+	}
 	let skipVisitId = $state<string | null>(null);
 	let skipReason = $state('');
 
@@ -246,7 +257,7 @@
 								>
 									<div class="flex-shrink-0 mt-1">
 										{#if !tech.worksThisDay && tech.visits > 0}
-											<span title="Day off but has visits">⚠️</span>
+											<span title={tech.conflictReason ?? 'Day off but has visits'}>⚠️</span>
 										{:else if tech.worksThisDay && tech.visits === 0}
 											<span class="w-2 h-2 rounded-full bg-slate-200 inline-block"></span>
 										{:else}
@@ -272,6 +283,9 @@
 												>
 											{/if}
 										</div>
+										{#if tech.conflictReason}
+											<p class="text-xs text-amber-700 mt-0.5">{tech.conflictReason}</p>
+										{/if}
 										{#if tech.suburbs.length > 0}
 											<p class="text-xs text-muted mt-0.5 truncate">{tech.suburbs.join(' · ')}</p>
 										{/if}
@@ -705,17 +719,32 @@
 												class="w-full px-3 py-2 text-sm border border-border rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-primary"
 											>
 												{#each technicians ?? [] as tech (tech.id)}
-													<option value={tech.id}>{tech.name}</option>
+													<option value={tech.id}
+														>{tech.name}{dayOffReasonOn(tech, rescheduleDate)
+															? ' (day off)'
+															: ''}</option
+													>
 												{/each}
 											</select>
 										</div>
 									</div>
+									{#if rescheduleConflict}
+										<div
+											role="alert"
+											class="mb-3 px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-800"
+										>
+											<p class="font-medium">⚠️ Scheduling conflict</p>
+											<p class="mt-0.5">{rescheduleConflict}. Pick another date or technician.</p>
+										</div>
+									{/if}
 									<div class="flex gap-2">
 										<button
 											type="submit"
-											class="flex-1 py-2 bg-primary text-white text-xs font-medium rounded-lg hover:bg-primary-dark transition-colors"
+											class="flex-1 py-2 text-white text-xs font-medium rounded-lg transition-colors {rescheduleConflict
+												? 'bg-amber-500 hover:bg-amber-600'
+												: 'bg-primary hover:bg-primary-dark'}"
 										>
-											Confirm
+											{rescheduleConflict ? 'Confirm anyway' : 'Confirm'}
 										</button>
 										<button
 											type="button"
@@ -778,6 +807,7 @@
 			</div>
 			<div class="bg-card border border-border rounded-xl overflow-hidden">
 				{#each backlog as visit, i (visit.id)}
+					{@const conflict = moveConflict(visit.technician_id)}
 					<div class="px-4 py-3 {i !== 0 ? 'border-t border-border' : ''}">
 						<div class="flex items-start justify-between gap-3">
 							<div class="min-w-0">
@@ -787,6 +817,9 @@
 								<p class="text-xs text-muted truncate">{visit.properties?.address}</p>
 								{#if visit.technician_name}<p class="text-xs text-muted mt-0.5">
 										👤 {visit.technician_name}
+									</p>{/if}
+								{#if conflict}<p class="text-xs text-amber-700 mt-0.5">
+										⚠️ {conflict}
 									</p>{/if}
 								<p class="text-xs text-danger mt-0.5">
 									{new Date(visit.scheduled_date + 'T00:00:00').toLocaleDateString('en-AU', {
@@ -812,9 +845,12 @@
 									<input type="hidden" name="targetDate" value={selectedDate} />
 									<button
 										type="submit"
-										class="px-2 py-1 text-xs text-primary border border-primary/30 rounded-lg hover:bg-primary/5 transition-colors"
+										title={conflict ? `Conflict: ${conflict}` : undefined}
+										class="px-2 py-1 text-xs border rounded-lg transition-colors {conflict
+											? 'text-amber-700 border-amber-300 bg-amber-50 hover:bg-amber-100'
+											: 'text-primary border-primary/30 hover:bg-primary/5'}"
 									>
-										→ {selectedDate === today ? 'Today' : selectedDate}
+										{conflict ? '⚠️ ' : ''}→ {selectedDate === today ? 'Today' : selectedDate}
 									</button>
 								</form>
 								<form

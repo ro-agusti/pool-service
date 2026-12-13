@@ -4,6 +4,7 @@ import { belongsToOrg } from '$lib/server/guards';
 import { updateVisit } from '$lib/server/visits';
 import { supabaseAdmin as admin } from '$lib/server/supabase-admin';
 import { todayISO, weekOf, monthRange, dayOfWeek } from '$lib/utils/dates';
+import { dayOffReason, worksOnDay } from '$lib/utils/availability';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	const dateParam = url.searchParams.get('date');
@@ -110,6 +111,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			techId: string;
 			techName: string | null;
 			worksThisDay: boolean;
+			/** Why this is a conflict (day off but has visits), or null. */
+			conflictReason: string | null;
 			visits: number;
 			suburbs: string[];
 		}[];
@@ -145,8 +148,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			const dayVisits = (weekVisitsAll ?? []).filter((v) => v.scheduled_date === date);
 
 			const techGroups = (allTechs ?? []).map((tech) => {
-				// working_days usa 1=Mon...7=Sun, dayOfWeek usa 0=Mon...6=Sun
-				const worksThisDay = (tech.working_days ?? [1, 2, 3, 4, 5]).includes(dow + 1);
+				const worksThisDay = worksOnDay(tech.working_days, dow);
 				const visits = dayVisits.filter((v) => v.technician_id === tech.id);
 				const suburbs = [
 					...new Set(visits.map((v) => v.properties?.suburb).filter((s): s is string => !!s))
@@ -155,6 +157,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 					techId: tech.id,
 					techName: tech.name,
 					worksThisDay,
+					conflictReason: visits.length > 0 ? dayOffReason(tech, dow) : null,
 					visits: visits.length,
 					suburbs
 				};
