@@ -13,14 +13,17 @@
 	// svelte-ignore state_referenced_locally
 	let photos = $state<string[]>(initialPhotos);
 	let uploading = $state(false);
+	let failed = $state(0);
 
 	async function handleUpload(e: Event) {
 		const input = e.target as HTMLInputElement;
 		if (!input.files?.length) return;
 		uploading = true;
+		failed = 0;
 		for (const file of Array.from(input.files)) {
 			const url = await uploadPublicFile('visit-photos', visitId, file);
 			if (url) photos = [...photos, url];
+			else failed++;
 		}
 		uploading = false;
 		input.value = '';
@@ -35,6 +38,11 @@
 
 <div class="bg-card border border-border rounded-xl p-4">
 	<p class="text-sm font-medium text-text mb-3">Photos</p>
+	{#if failed}
+		<p class="text-xs text-danger mb-2">
+			{failed} photo{failed === 1 ? '' : 's'} could not be uploaded. Try again.
+		</p>
+	{/if}
 	<div class="grid grid-cols-3 gap-2 mb-3">
 		{#each photos as url, i (i)}
 			<div class="relative aspect-square">

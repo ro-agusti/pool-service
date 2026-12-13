@@ -6,6 +6,7 @@
 	let { url = $bindable() }: { url: string } = $props();
 
 	let uploading = $state(false);
+	let failed = $state(false);
 
 	async function handleUpload(e: Event) {
 		const input = e.target as HTMLInputElement;
@@ -13,6 +14,7 @@
 		if (!file) return;
 		uploading = true;
 		const uploaded = await uploadPublicFile('visit-photos', 'logos', file);
+		failed = !uploaded;
 		if (uploaded) url = uploaded;
 		uploading = false;
 		input.value = '';
@@ -55,4 +57,7 @@
 			>
 		{/if}
 	</div>
+	{#if failed}
+		<p class="text-xs text-danger mt-2">The logo could not be uploaded. Try again.</p>
+	{/if}
 </div>

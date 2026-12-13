@@ -1,10 +1,7 @@
-// Browser uploads to Supabase Storage.
-//
-// Note: this uses a plain anon-key client (no user session), as the upload code always has.
-// Bucket policies must allow it.
+// Browser uploads to Supabase Storage, as the signed-in user (bucket policies apply to the
+// `authenticated` role).
 
-import { createClient } from '@supabase/supabase-js';
-import { PUBLIC_SUPABASE_URL, PUBLIC_SUPABASE_ANON_KEY } from '$env/static/public';
+import { createClient } from './client';
 
 /**
  * Uploads `file` to `bucket` under `<folder>/<timestamp>-<safe name>` and returns its public URL,
@@ -15,11 +12,14 @@ export async function uploadPublicFile(
 	folder: string,
 	file: File
 ): Promise<string | null> {
-	const supabase = createClient(PUBLIC_SUPABASE_URL, PUBLIC_SUPABASE_ANON_KEY);
+	const supabase = createClient();
 	const safeName = file.name.replace(/[^a-zA-Z0-9.\-_]/g, '_');
 	const { data, error } = await supabase.storage
 		.from(bucket)
 		.upload(`${folder}/${Date.now()}-${safeName}`, file, { upsert: true });
-	if (error || !data) return null;
+	if (error || !data) {
+		console.error(`Upload to ${bucket} failed`, error);
+		return null;
+	}
 	return supabase.storage.from(bucket).getPublicUrl(data.path).data.publicUrl;
 }
