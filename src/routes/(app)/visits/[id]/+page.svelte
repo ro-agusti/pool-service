@@ -4,7 +4,8 @@
 	import type { PageData } from './$types';
 	import StatusBadge from '$lib/components/StatusBadge.svelte';
 	import { formatTime, formatRecurrence } from '$lib/utils/format';
-	import type { WaterParamKey } from '$lib/database';
+	import { WATER_PARAMS, trendAlerts, waterStatus } from '$lib/water';
+	import TrendAlerts from '$lib/components/checklist/TrendAlerts.svelte';
 
 	let { data }: { data: PageData } = $props();
 	let { visit, checklist, lastVisit, visitHistory, productMap, hasChecklist, existingInvoice } =
@@ -57,32 +58,6 @@
 		fromRoute ? '← Route' : fromCustomerResolved ? '← Property' : '← Visits'
 	);
 
-	const waterParams: {
-		key: WaterParamKey;
-		label: string;
-		unit: string;
-		min: number;
-		max: number;
-	}[] = [
-		{ key: 'ph', label: 'pH', unit: '', min: 7.2, max: 7.6 },
-		{ key: 'chlorine', label: 'Chlorine', unit: 'ppm', min: 1, max: 3 },
-		{ key: 'alkalinity', label: 'Alkalinity', unit: 'ppm', min: 80, max: 120 },
-		{ key: 'stabiliser', label: 'Stabiliser', unit: 'ppm', min: 30, max: 50 },
-		{ key: 'salt', label: 'Salt', unit: 'ppm', min: 3000, max: 4500 },
-		{ key: 'calcium_hardness', label: 'Calcium', unit: 'ppm', min: 200, max: 400 }
-	];
-
-	function getStatus(
-		val: number | null,
-		min: number,
-		max: number
-	): 'ok' | 'low' | 'high' | 'empty' {
-		if (val == null) return 'empty';
-		if (val < min) return 'low';
-		if (val > max) return 'high';
-		return 'ok';
-	}
-
 	// Trend: oldest → current, chronological
 	let trendPoints = $derived(
 		!checklist || !visitHistory
@@ -99,24 +74,7 @@
 
 	let hasTrend = $derived(trendPoints.length >= 2);
 
-	type TrendAlert = { label: string; direction: 'high' | 'low'; count: number };
-	let trendAlerts = $derived(
-		!hasTrend
-			? ([] as TrendAlert[])
-			: waterParams.reduce((alerts: TrendAlert[], p) => {
-					const statuses = trendPoints.map((tp) => getStatus(tp.cl?.[p.key] ?? null, p.min, p.max));
-					const last = statuses[statuses.length - 1];
-					if (last !== 'high' && last !== 'low') return alerts;
-					// Contar desde el final cuántas consecutivas tienen el mismo status
-					let count = 0;
-					for (let i = statuses.length - 1; i >= 0; i--) {
-						if (statuses[i] === last) count++;
-						else break;
-					}
-					if (count >= 2) alerts.push({ label: p.label, direction: last, count });
-					return alerts;
-				}, [])
-	);
+	let alerts = $derived(hasTrend ? trendAlerts(trendPoints.map((tp) => tp.cl)) : []);
 </script>
 
 <div>
@@ -147,12 +105,12 @@
 		<!-- Water analysis grid -->
 		<p class="text-xs font-medium text-muted uppercase tracking-wider mb-2">Water analysis</p>
 		<div class="grid grid-cols-3 gap-2 mb-4">
-			{#each waterParams as param (param.key)}
+			{#each WATER_PARAMS as param (param.key)}
 				{@const val = checklist[param.key]}
-				{@const status = getStatus(val, param.min, param.max)}
+				{@const status = waterStatus(val, param)}
 				{#if val != null}
 					<div class="bg-surface rounded-xl p-3">
-						<p class="text-xs text-muted mb-1">{param.label}</p>
+						<p class="text-xs text-muted mb-1">{param.shortLabel}</p>
 						<p
 							class="text-lg font-semibold leading-none
               {status === 'ok'
@@ -174,19 +132,7 @@
 				Trend — last {trendPoints.length} visits
 			</p>
 			<div class="bg-card border border-border rounded-xl overflow-hidden mb-4">
-				{#if trendAlerts.length > 0}
-					<div class="px-4 pt-3 space-y-2">
-						{#each trendAlerts as alert, idx (idx)}
-							<div
-								class="flex items-center gap-2 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2 text-xs text-amber-700"
-							>
-								<span class="w-1.5 h-1.5 rounded-full bg-amber-400 flex-shrink-0"></span>
-								{alert.label}
-								{alert.direction === 'high' ? 'elevated' : 'low'} for {alert.count} consecutive visits
-							</div>
-						{/each}
-					</div>
-				{/if}
+				<TrendAlerts {alerts} class="px-4 pt-3" />
 
 				<div class="overflow-x-auto">
 					<table class="w-full text-sm" style="min-width: 260px;">
@@ -205,14 +151,16 @@
 							</tr>
 						</thead>
 						<tbody class="divide-y divide-border">
-							{#each waterParams as param (param.key)}
+							{#each WATER_PARAMS as param (param.key)}
 								{@const hasAnyVal = trendPoints.some((tp) => tp.cl?.[param.key] != null)}
 								{#if hasAnyVal}
 									<tr>
-										<td class="px-4 py-2.5 text-xs text-muted whitespace-nowrap">{param.label}</td>
+										<td class="px-4 py-2.5 text-xs text-muted whitespace-nowrap"
+											>{param.shortLabel}</td
+										>
 										{#each trendPoints as tp, idx (idx)}
 											{@const val = tp.cl?.[param.key] ?? null}
-											{@const status = getStatus(val, param.min, param.max)}
+											{@const status = waterStatus(val, param)}
 											<td class="px-3 py-2.5 text-right whitespace-nowrap">
 												{#if val != null}
 													<span
