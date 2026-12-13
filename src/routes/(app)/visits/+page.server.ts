@@ -5,6 +5,7 @@ import { updateVisit } from '$lib/server/visits';
 import { supabaseAdmin as admin } from '$lib/server/supabase-admin';
 import { todayISO, weekOf, monthRange, dayOfWeek } from '$lib/utils/dates';
 import { dayOffReason, worksOnDay } from '$lib/utils/availability';
+import type { CoverageDay } from '$lib/types/visits';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	const dateParam = url.searchParams.get('date');
@@ -104,20 +105,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 
 	// Weekly coverage (admin only)
 
-	let weeklyCoverage: {
-		date: string;
-		dow: number;
-		techGroups: {
-			techId: string;
-			techName: string | null;
-			worksThisDay: boolean;
-			/** Why this is a conflict (day off but has visits), or null. */
-			conflictReason: string | null;
-			visits: number;
-			suburbs: string[];
-		}[];
-		unassigned: number;
-	}[] = [];
+	let weeklyCoverage: CoverageDay[] = [];
 	if (isAdmin) {
 		const { data: weekVisitsAll } = await admin
 			.from('visits')
