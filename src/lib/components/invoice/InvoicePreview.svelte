@@ -3,7 +3,7 @@
 	import { orgAddress, type InvoiceDocument } from '$lib/invoice';
 	import { formatDate } from '$lib/utils/format';
 	import InvoiceStatusBadge from '$lib/components/InvoiceStatusBadge.svelte';
-	import XeroMark from './XeroMark.svelte';
+	import XeroMark from '$lib/components/XeroMark.svelte';
 
 	let { doc, xeroInvoiceId }: { doc: InvoiceDocument; xeroInvoiceId: string | null | undefined } =
 		$props();

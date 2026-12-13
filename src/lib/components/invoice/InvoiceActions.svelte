@@ -7,7 +7,7 @@
 	import Icon from '$lib/components/Icon.svelte';
 	import Spinner from '$lib/components/Spinner.svelte';
 	import { downloadInvoicePdf, invoiceMailto, type InvoiceDocument } from '$lib/invoice';
-	import XeroMark from './XeroMark.svelte';
+	import XeroMark from '$lib/components/XeroMark.svelte';
 
 	interface Props {
 		doc: InvoiceDocument;
