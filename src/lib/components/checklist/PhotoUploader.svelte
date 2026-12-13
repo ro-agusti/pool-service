@@ -5,8 +5,7 @@
 <script lang="ts">
 	import Spinner from '$lib/components/Spinner.svelte';
 	import Icon from '$lib/components/Icon.svelte';
-	import { createClient } from '@supabase/supabase-js';
-	import { PUBLIC_SUPABASE_URL, PUBLIC_SUPABASE_ANON_KEY } from '$env/static/public';
+	import { uploadPublicFile } from '$lib/supabase/storage';
 
 	let { visitId, initialPhotos }: { visitId: string; initialPhotos: string[] } = $props();
 
@@ -19,19 +18,9 @@
 		const input = e.target as HTMLInputElement;
 		if (!input.files?.length) return;
 		uploading = true;
-		const supabase = createClient(PUBLIC_SUPABASE_URL, PUBLIC_SUPABASE_ANON_KEY);
 		for (const file of Array.from(input.files)) {
-			const safeName = file.name.replace(/[^a-zA-Z0-9.\-_]/g, '_');
-			const path = `${visitId}/${Date.now()}-${safeName}`;
-			const { data: uploaded, error } = await supabase.storage
-				.from('visit-photos')
-				.upload(path, file, { upsert: true });
-			if (!error && uploaded) {
-				const {
-					data: { publicUrl }
-				} = supabase.storage.from('visit-photos').getPublicUrl(uploaded.path);
-				photos = [...photos, publicUrl];
-			}
+			const url = await uploadPublicFile('visit-photos', visitId, file);
+			if (url) photos = [...photos, url];
 		}
 		uploading = false;
 		input.value = '';

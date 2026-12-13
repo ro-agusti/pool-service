@@ -72,3 +72,51 @@ export function openDirections(target: {
 	});
 	window.open(`https://www.google.com/maps/dir/?${params}`, '_blank');
 }
+
+const AU_STATE_ABBREVIATIONS: Record<string, string> = {
+	'New South Wales': 'NSW',
+	Victoria: 'VIC',
+	Queensland: 'QLD',
+	'Western Australia': 'WA',
+	'South Australia': 'SA',
+	Tasmania: 'TAS',
+	'Australian Capital Territory': 'ACT',
+	'Northern Territory': 'NT'
+};
+
+export interface AuAddress {
+	/** Street number and name only, e.g. '12 Smith St'. */
+	street: string;
+	suburb: string | null;
+	/** 'NSW', 'QLD'… */
+	state: string | null;
+	postcode: string | null;
+}
+
+/** Splits a Places result's address_components into street, suburb, state and postcode. */
+export function parseAuAddress(components: google.maps.GeocoderAddressComponent[]): AuAddress {
+	let number = '';
+	let route = '';
+	const address: AuAddress = { street: '', suburb: null, state: null, postcode: null };
+	for (const c of components) {
+		switch (c.types[0]) {
+			case 'street_number':
+				number = c.long_name;
+				break;
+			case 'route':
+				route = c.long_name;
+				break;
+			case 'locality':
+				address.suburb = c.long_name;
+				break;
+			case 'administrative_area_level_1':
+				address.state = AU_STATE_ABBREVIATIONS[c.long_name] ?? c.short_name;
+				break;
+			case 'postal_code':
+				address.postcode = c.long_name;
+				break;
+		}
+	}
+	address.street = `${number} ${route}`.trim();
+	return address;
+}
