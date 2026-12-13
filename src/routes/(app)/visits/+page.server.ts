@@ -215,10 +215,23 @@ export const actions: Actions = {
 		if (!(await belongsToOrg('users', newTechId, locals.user!.org_id)))
 			return fail(400, { error: 'Invalid technician' });
 
+		// A skipped visit (e.g. from the backlog) that gets a new date is pending again.
+		const { data: current } = await admin
+			.from('visits')
+			.select('status')
+			.eq('id', visitId)
+			.eq('org_id', locals.user!.org_id)
+			.maybeSingle();
+		if (!current) return fail(404, { error: 'Visit not found' });
+
 		const updated = await updateVisit(
 			locals.user!,
 			visitId,
-			{ scheduledDate: newDate, technicianId: newTechId },
+			{
+				scheduledDate: newDate,
+				technicianId: newTechId,
+				...(current.status === 'skipped' && { status: 'pending' as const })
+			},
 			(before) => `Rescheduled${before.technician_id !== newTechId ? ' + technician changed' : ''}`
 		);
 		if (!updated) return fail(404, { error: 'Visit not found' });

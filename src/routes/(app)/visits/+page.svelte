@@ -8,7 +8,8 @@
 	import StatusBadge from '$lib/components/StatusBadge.svelte';
 	import { formatTime, formatRecurrence } from '$lib/utils/format';
 	import { WEEKDAYS_SHORT } from '$lib/constants';
-	import { dayOffReasonOn } from '$lib/utils/availability';
+	import Backlog from '$lib/components/visits/Backlog.svelte';
+	import ReschedulePanel from '$lib/components/visits/ReschedulePanel.svelte';
 
 	let { data }: { data: PageData } = $props();
 	let {
@@ -24,18 +25,6 @@
 	} = $derived(data);
 
 	let rescheduleVisitId = $state<string | null>(null);
-	let rescheduleDate = $state('');
-	let rescheduleTechId = $state('');
-	let rescheduleConflict = $derived.by(() => {
-		const tech = technicians.find((t) => t.id === rescheduleTechId);
-		return tech ? dayOffReasonOn(tech, rescheduleDate) : null;
-	});
-
-	/** Conflict if a backlog visit is moved to the selected day with its current technician. */
-	function moveConflict(technicianId: string | null): string | null {
-		const tech = technicians.find((t) => t.id === technicianId);
-		return tech ? dayOffReasonOn(tech, selectedDate) : null;
-	}
 	let skipVisitId = $state<string | null>(null);
 	let skipReason = $state('');
 
@@ -305,38 +294,6 @@
 				</div>
 			{/each}
 		</div>
-
-		{#if backlog.length > 0}
-			<div class="mt-6 mb-3 flex items-center gap-2">
-				<h2 class="text-base font-medium text-text">Backlog</h2>
-				<span class="text-xs px-1.5 py-0.5 rounded-full bg-red-50 text-danger border border-red-200"
-					>{backlog.length}</span
-				>
-			</div>
-			<div class="bg-card border border-border rounded-xl overflow-hidden">
-				{#each backlog as visit, i (visit.id)}
-					<div class="px-4 py-3 {i !== 0 ? 'border-t border-border' : ''}">
-						<div class="flex items-start justify-between gap-3">
-							<div class="min-w-0">
-								<p class="text-sm font-medium text-text truncate">
-									{visit.properties?.customers?.name ?? '—'}
-								</p>
-								<p class="text-xs text-muted truncate">{visit.properties?.address}</p>
-								<p class="text-xs text-danger mt-0.5">
-									{new Date(visit.scheduled_date + 'T00:00:00').toLocaleDateString('en-AU', {
-										weekday: 'short',
-										day: 'numeric',
-										month: 'short'
-									})}
-									{#if visit.skip_reason}· {visit.skip_reason}{/if}
-								</p>
-							</div>
-							<StatusBadge status={visit.status} />
-						</div>
-					</div>
-				{/each}
-			</div>
-		{/if}
 
 		<!-- ── MONTH VIEW ── -->
 	{:else if view === 'month'}
@@ -686,76 +643,13 @@
 								</form>
 							</div>
 						{:else if rescheduleVisitId === visit.id}
-							<!-- Reschedule panel -->
-							<div class="px-4 pb-4 border-t border-border pt-3">
-								<p class="text-xs font-medium text-text mb-3">Reschedule visit</p>
-								<form
-									method="POST"
-									action="?/rescheduleVisit"
-									use:enhance={() => {
-										return async ({ update }) => {
-											await update();
-											rescheduleVisitId = null;
-										};
-									}}
-								>
-									<input type="hidden" name="visitId" value={visit.id} />
-									<div class="grid grid-cols-2 gap-2 mb-3">
-										<div>
-											<label class="block text-xs text-muted mb-1">New date</label>
-											<input
-												type="date"
-												name="newDate"
-												bind:value={rescheduleDate}
-												class="w-full px-3 py-2 text-sm border border-border rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-primary"
-												required
-											/>
-										</div>
-										<div>
-											<label class="block text-xs text-muted mb-1">Technician</label>
-											<select
-												name="newTechId"
-												bind:value={rescheduleTechId}
-												class="w-full px-3 py-2 text-sm border border-border rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-primary"
-											>
-												{#each technicians ?? [] as tech (tech.id)}
-													<option value={tech.id}
-														>{tech.name}{dayOffReasonOn(tech, rescheduleDate)
-															? ' (day off)'
-															: ''}</option
-													>
-												{/each}
-											</select>
-										</div>
-									</div>
-									{#if rescheduleConflict}
-										<div
-											role="alert"
-											class="mb-3 px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-800"
-										>
-											<p class="font-medium">⚠️ Scheduling conflict</p>
-											<p class="mt-0.5">{rescheduleConflict}. Pick another date or technician.</p>
-										</div>
-									{/if}
-									<div class="flex gap-2">
-										<button
-											type="submit"
-											class="flex-1 py-2 text-white text-xs font-medium rounded-lg transition-colors {rescheduleConflict
-												? 'bg-amber-500 hover:bg-amber-600'
-												: 'bg-primary hover:bg-primary-dark'}"
-										>
-											{rescheduleConflict ? 'Confirm anyway' : 'Confirm'}
-										</button>
-										<button
-											type="button"
-											onclick={() => (rescheduleVisitId = null)}
-											class="py-2 px-4 border border-border text-xs rounded-lg hover:bg-surface transition-colors"
-										>
-											Cancel
-										</button>
-									</div>
-								</form>
-							</div>
+							<ReschedulePanel
+								visitId={visit.id}
+								{technicians}
+								initialDate={selectedDate}
+								initialTechId={visit.technician_id}
+								onclose={() => (rescheduleVisitId = null)}
+							/>
 						{:else if visit.status === 'pending' || visit.status === 'skipped' || visit.status === 'in_progress'}
 							<div class="px-4 pb-3 flex gap-2 border-t border-border pt-3">
 								{#if visit.status !== 'in_progress'}
@@ -781,11 +675,7 @@
 								{/if}
 								<button
 									type="button"
-									onclick={() => {
-										rescheduleVisitId = visit.id;
-										rescheduleDate = selectedDate;
-										rescheduleTechId = visit.technician_id ?? '';
-									}}
+									onclick={() => (rescheduleVisitId = visit.id)}
 									class="py-2 px-4 border border-border text-xs text-muted rounded-lg hover:bg-surface transition-colors"
 								>
 									Reschedule
@@ -796,101 +686,7 @@
 				{/each}
 			</div>
 		{/if}
-
-		<!-- Backlog -->
-		{#if backlog.length > 0}
-			<div class="mb-3 flex items-center gap-2">
-				<h2 class="text-base font-medium text-text">Backlog</h2>
-				<span class="text-xs px-1.5 py-0.5 rounded-full bg-red-50 text-danger border border-red-200"
-					>{backlog.length}</span
-				>
-			</div>
-			<div class="bg-card border border-border rounded-xl overflow-hidden">
-				{#each backlog as visit, i (visit.id)}
-					{@const conflict = moveConflict(visit.technician_id)}
-					<div class="px-4 py-3 {i !== 0 ? 'border-t border-border' : ''}">
-						<div class="flex items-start justify-between gap-3">
-							<div class="min-w-0">
-								<p class="text-sm font-medium text-text truncate">
-									{visit.properties?.customers?.name ?? '—'}
-								</p>
-								<p class="text-xs text-muted truncate">{visit.properties?.address}</p>
-								{#if visit.technician_name}<p class="text-xs text-muted mt-0.5">
-										👤 {visit.technician_name}
-									</p>{/if}
-								{#if conflict}<p class="text-xs text-amber-700 mt-0.5">
-										⚠️ {conflict}
-									</p>{/if}
-								<p class="text-xs text-danger mt-0.5">
-									{new Date(visit.scheduled_date + 'T00:00:00').toLocaleDateString('en-AU', {
-										weekday: 'short',
-										day: 'numeric',
-										month: 'short'
-									})}
-									{#if visit.skip_reason}· {visit.skip_reason}{/if}
-								</p>
-							</div>
-							<div class="flex items-center gap-1 flex-shrink-0">
-								<StatusBadge status={visit.status} />
-								<form
-									method="POST"
-									action="?/moveToDay"
-									use:enhance={() => {
-										return async ({ update }) => {
-											await update();
-										};
-									}}
-								>
-									<input type="hidden" name="visitId" value={visit.id} />
-									<input type="hidden" name="targetDate" value={selectedDate} />
-									<button
-										type="submit"
-										title={conflict ? `Conflict: ${conflict}` : undefined}
-										class="px-2 py-1 text-xs border rounded-lg transition-colors {conflict
-											? 'text-amber-700 border-amber-300 bg-amber-50 hover:bg-amber-100'
-											: 'text-primary border-primary/30 hover:bg-primary/5'}"
-									>
-										{conflict ? '⚠️ ' : ''}→ {selectedDate === today ? 'Today' : selectedDate}
-									</button>
-								</form>
-								<form
-									method="POST"
-									action="?/cancelVisit"
-									use:enhance={() => {
-										return async ({ update }) => {
-											await update();
-										};
-									}}
-								>
-									<input type="hidden" name="visitId" value={visit.id} />
-									<button
-										type="submit"
-										class="p-1.5 text-muted hover:text-danger border border-border rounded-lg hover:bg-red-50 transition-colors"
-									>
-										<svg
-											xmlns="http://www.w3.org/2000/svg"
-											width="14"
-											height="14"
-											fill="none"
-											stroke="currentColor"
-											stroke-width="2"
-											stroke-linecap="round"
-											stroke-linejoin="round"
-											viewBox="0 0 24 24"
-											><line x1="18" y1="6" x2="6" y2="18" /><line
-												x1="6"
-												y1="6"
-												x2="18"
-												y2="18"
-											/></svg
-										>
-									</button>
-								</form>
-							</div>
-						</div>
-					</div>
-				{/each}
-			</div>
-		{/if}
 	{/if}
+
+	<Backlog visits={backlog} {technicians} targetDate={selectedDate} {today} />
 </div>
