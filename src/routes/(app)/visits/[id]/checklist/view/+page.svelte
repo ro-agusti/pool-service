@@ -1,48 +1,10 @@
 <script lang="ts">
 	import type { PageData } from './$types';
-	import { formatTime } from '$lib/utils/format';
-	import type { WaterParamKey } from '$lib/database';
+	import { formatDate, formatTime } from '$lib/utils/format';
+	import { WATER_PARAMS, WATER_STATUS_STYLE, waterStatus } from '$lib/water';
 
 	let { data }: { data: PageData } = $props();
 	let { visit, checklist, productMap } = $derived(data);
-
-	function formatDate(dateStr: string): string {
-		return new Date(dateStr + 'T00:00:00').toLocaleDateString('en-AU', {
-			weekday: 'long',
-			day: 'numeric',
-			month: 'long',
-			year: 'numeric'
-		});
-	}
-
-	const waterParams: {
-		key: WaterParamKey;
-		label: string;
-		unit: string;
-		min: number;
-		max: number;
-	}[] = [
-		{ key: 'ph', label: 'pH', unit: '', min: 7.2, max: 7.6 },
-		{ key: 'chlorine', label: 'Free chlorine', unit: 'ppm', min: 1, max: 3 },
-		{ key: 'alkalinity', label: 'Alkalinity', unit: 'ppm', min: 80, max: 120 },
-		{ key: 'stabiliser', label: 'Stabiliser (CYA)', unit: 'ppm', min: 30, max: 50 },
-		{ key: 'salt', label: 'Salt', unit: 'ppm', min: 3000, max: 4500 },
-		{ key: 'calcium_hardness', label: 'Calcium hardness', unit: 'ppm', min: 200, max: 400 }
-	];
-
-	function getStatus(val: number | null, min: number, max: number) {
-		if (val == null) return 'empty';
-		if (val < min) return 'low';
-		if (val > max) return 'high';
-		return 'ok';
-	}
-
-	const statusStyle = {
-		ok: { badge: 'bg-green-100 text-green-700', text: 'OK' },
-		low: { badge: 'bg-amber-100 text-amber-700', text: 'Low' },
-		high: { badge: 'bg-red-100 text-red-700', text: 'High' },
-		empty: { badge: '', text: '' }
-	};
 </script>
 
 <div>
@@ -54,7 +16,7 @@
 		>
 		<h1 class="text-xl font-semibold text-text mt-2">Last visit checklist</h1>
 		<p class="text-sm text-muted">
-			{formatDate(visit.scheduled_date)}{#if visit.scheduled_time}
+			{formatDate(visit.scheduled_date, 'full')}{#if visit.scheduled_time}
 				· {formatTime(visit.scheduled_time)}{/if}
 		</p>
 	</div>
@@ -86,9 +48,9 @@
 			<div class="bg-card border border-border rounded-xl overflow-hidden">
 				<p class="text-sm font-medium text-text px-4 py-3 border-b border-border">Water test</p>
 				<div class="divide-y divide-border">
-					{#each waterParams as param (param.key)}
+					{#each WATER_PARAMS as param (param.key)}
 						{@const val = checklist[param.key]}
-						{@const status = getStatus(val, param.min, param.max)}
+						{@const status = waterStatus(val, param)}
 						{#if val != null}
 							<div class="px-4 py-3 flex items-center justify-between">
 								<span class="text-sm text-muted">{param.label}</span>
@@ -97,8 +59,10 @@
 										>{val}{param.unit ? ' ' + param.unit : ''}</span
 									>
 									{#if status !== 'empty'}
-										<span class="text-xs px-2 py-0.5 rounded-full {statusStyle[status].badge}">
-											{statusStyle[status].text}
+										<span
+											class="text-xs px-2 py-0.5 rounded-full {WATER_STATUS_STYLE[status].badge}"
+										>
+											{WATER_STATUS_STYLE[status].text}
 										</span>
 									{/if}
 								</div>

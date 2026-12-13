@@ -50,3 +50,15 @@ export function dayOffReason(tech: Technician, dow: number): string | null {
 export function dayOffReasonOn(tech: Technician, date: string): string | null {
 	return date ? dayOffReason(tech, dayOfWeek(date)) : null;
 }
+
+export type MemberStatus = 'active' | 'away' | 'deactivated';
+
+/** A team member's status on `today`: deactivated, away (until away_to), or active. */
+export function memberStatus(
+	member: { active: boolean | null; away_from: string | null; away_to: string | null },
+	today: string
+): MemberStatus {
+	if (member.active === false) return 'deactivated';
+	if (member.away_from && member.away_to && today <= member.away_to) return 'away';
+	return 'active';
+}

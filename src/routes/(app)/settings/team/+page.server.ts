@@ -4,6 +4,7 @@ import { belongsToOrg } from '$lib/server/guards';
 import type { Actions, PageServerLoad } from './$types';
 import { supabaseAdmin as admin } from '$lib/server/supabase-admin';
 import { todayISO } from '$lib/utils/dates';
+import { memberStatus } from '$lib/utils/availability';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	const today = todayISO();
@@ -14,16 +15,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 		.order('role')
 		.order('name');
 
-	// Compute status for each member
-	const teamWithStatus = (team ?? []).map((m) => {
-		let status: 'active' | 'away' | 'deactivated' = 'active';
-		if (m.active === false) {
-			status = 'deactivated';
-		} else if (m.away_from && m.away_to && today <= m.away_to) {
-			status = 'away';
-		}
-		return { ...m, status };
-	});
+	const teamWithStatus = (team ?? []).map((m) => ({ ...m, status: memberStatus(m, today) }));
 
 	return { team: teamWithStatus };
 };

@@ -3,8 +3,11 @@
 	import type { PageData } from './$types';
 	import { addDays } from '$lib/utils/dates';
 	import StatusBadge from '$lib/components/StatusBadge.svelte';
-	import { WEEKDAYS_SHORT } from '$lib/constants';
-	import { circleIcon, escapeHtml, latLng, loadGoogleMaps } from '$lib/google-maps';
+	import { formatDayLabel } from '$lib/utils/format';
+	import WeekStrip from '$lib/components/WeekStrip.svelte';
+	import TechLegend from '$lib/components/TechLegend.svelte';
+	import { UNASSIGNED_COLOR, techColorMap } from '$lib/constants';
+	import { circleIcon, escapeHtml, latLng, createMap, loadGoogleMaps } from '$lib/google-maps';
 
 	let { data }: { data: PageData } = $props();
 	let { visits, technicians, selectedDate, today, weekDates } = $derived(data);
@@ -12,31 +15,7 @@
 	let map: google.maps.Map | null = null;
 	let mapEl: HTMLDivElement;
 
-	// Assign a color to each technician
-	const techColors = [
-		'#0EA5E9', // sky-500
-		'#8B5CF6', // violet-500
-		'#F59E0B', // amber-500
-		'#22C55E', // green-500
-		'#EF4444', // red-500
-		'#EC4899', // pink-500
-		'#14B8A6', // teal-500
-		'#F97316' // orange-500
-	];
-
-	let techColorMap = $derived(
-		Object.fromEntries(technicians.map((t, i) => [t.id, techColors[i % techColors.length]]))
-	);
-
-	function formatDate(dateStr: string): string {
-		if (dateStr === today) return 'Today';
-		if (dateStr === addDays(today, 1)) return 'Tomorrow';
-		return new Date(dateStr + 'T00:00:00').toLocaleDateString('en-AU', {
-			weekday: 'short',
-			day: 'numeric',
-			month: 'short'
-		});
-	}
+	let techColors = $derived(techColorMap(technicians));
 
 	function changeWeek(offset: number) {
 		const newDate = addDays(selectedDate, offset * 7);
@@ -50,24 +29,14 @@
 	function initMap() {
 		if (!mapEl) return;
 
-		map = new google.maps.Map(mapEl, {
-			zoom: 11,
-			center: { lat: -26.65, lng: 153.09 },
-			mapTypeControl: false,
-			streetViewControl: false,
-			fullscreenControl: false,
-			styles: [
-				{ featureType: 'poi', stylers: [{ visibility: 'off' }] },
-				{ featureType: 'transit', stylers: [{ visibility: 'off' }] }
-			]
-		});
+		map = createMap(mapEl);
 
 		const bounds = new google.maps.LatLngBounds();
 
 		visits.forEach((v) => {
 			const pos = latLng(v.properties);
 			if (!pos) return;
-			const color = techColorMap[v.technician_id] ?? '#94A3B8';
+			const color = techColors[v.technician_id] ?? UNASSIGNED_COLOR;
 
 			const marker = new google.maps.Marker({
 				position: pos,
@@ -103,103 +72,25 @@
 			<div>
 				<h1 class="text-xl font-semibold text-text">Team overview</h1>
 				<p class="text-sm text-muted">
-					{formatDate(selectedDate)} · {visits.length} visit{visits.length !== 1 ? 's' : ''} across {technicians.length}
+					{formatDayLabel(selectedDate, today)} · {visits.length} visit{visits.length !== 1
+						? 's'
+						: ''} across {technicians.length}
 					technician{technicians.length !== 1 ? 's' : ''}
 				</p>
 			</div>
 		</div>
 	</div>
 
-	<!-- Week strip -->
-	<div class="bg-card border border-border rounded-xl mb-4 overflow-hidden">
-		<div class="flex items-center justify-between px-4 py-2 border-b border-border">
-			<button
-				onclick={() => changeWeek(-1)}
-				class="p-1 text-muted hover:text-text transition-colors"
-			>
-				<svg
-					xmlns="http://www.w3.org/2000/svg"
-					width="16"
-					height="16"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="2"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-					viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6" /></svg
-				>
-			</button>
-			<p class="text-sm font-medium text-text">
-				{new Date(selectedDate + 'T00:00:00').toLocaleDateString('en-AU', {
-					month: 'long',
-					year: 'numeric'
-				})}
-			</p>
-			<button
-				onclick={() => changeWeek(1)}
-				class="p-1 text-muted hover:text-text transition-colors"
-			>
-				<svg
-					xmlns="http://www.w3.org/2000/svg"
-					width="16"
-					height="16"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="2"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-					viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6" /></svg
-				>
-			</button>
-		</div>
-		<div class="grid grid-cols-7 px-2 py-2">
-			{#each weekDates as wd, i (wd.date)}
-				{@const days = WEEKDAYS_SHORT}
-				<a
-					href="/route/overview?date={wd.date}"
-					class="flex flex-col items-center gap-1 py-1.5 rounded-lg transition-colors
-            {wd.date === selectedDate ? 'bg-primary' : 'hover:bg-surface'}"
-				>
-					<span class="text-xs {wd.date === selectedDate ? 'text-white' : 'text-muted'}"
-						>{days[i]}</span
-					>
-					<span
-						class="text-sm font-medium {wd.date === selectedDate
-							? 'text-white'
-							: wd.date === today
-								? 'text-primary'
-								: 'text-text'}"
-					>
-						{Number(wd.date.split('-')[2])}
-					</span>
-					<span
-						class="w-1 h-1 rounded-full {wd.hasVisits
-							? wd.date === selectedDate
-								? 'bg-white'
-								: 'bg-primary'
-							: 'bg-transparent'}"
-					></span>
-				</a>
-			{/each}
-		</div>
-	</div>
+	<WeekStrip
+		{weekDates}
+		{selectedDate}
+		{today}
+		hrefFor={(date) => `/route/overview?date=${date}`}
+		onchangeweek={changeWeek}
+		class="mb-4"
+	/>
 
-	<!-- Legend -->
-	{#if technicians.length > 0}
-		<div class="bg-card border border-border rounded-xl p-3 mb-4">
-			<div class="flex flex-wrap gap-3">
-				{#each technicians as tech, i (tech.id)}
-					<div class="flex items-center gap-1.5">
-						<span
-							class="w-3 h-3 rounded-full flex-shrink-0"
-							style="background-color: {techColors[i % techColors.length]}"
-						></span>
-						<span class="text-xs text-text">{tech.name}</span>
-					</div>
-				{/each}
-			</div>
-		</div>
-	{/if}
+	<TechLegend {technicians} />
 
 	<!-- Map -->
 	<div bind:this={mapEl} class="w-full h-80 rounded-xl border border-border mb-4 bg-surface"></div>
@@ -210,14 +101,14 @@
 			No visits scheduled for this day
 		</div>
 	{:else}
-		{#each technicians as tech, ti (tech.id)}
+		{#each technicians as tech (tech.id)}
 			{@const techVisits = visits.filter((v) => v.technician_id === tech.id)}
 			{#if techVisits.length > 0}
 				<div class="mb-4">
 					<div class="flex items-center gap-2 mb-2">
 						<span
 							class="w-3 h-3 rounded-full flex-shrink-0"
-							style="background-color: {techColors[ti % techColors.length]}"
+							style="background-color: {techColors[tech.id]}"
 						></span>
 						<p class="text-sm font-medium text-text">{tech.name}</p>
 						<span class="text-xs text-muted"
@@ -234,7 +125,7 @@
 							>
 								<div
 									class="w-2 h-2 rounded-full flex-shrink-0"
-									style="background-color: {techColors[ti % techColors.length]}"
+									style="background-color: {techColors[tech.id]}"
 								></div>
 								<div class="flex-1 min-w-0">
 									<p class="text-sm font-medium text-text truncate">
