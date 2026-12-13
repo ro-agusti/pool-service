@@ -50,7 +50,7 @@
 			<p class="text-xs text-muted truncate">
 				{visit.properties?.address}{#if visit.properties?.suburb}, {visit.properties.suburb}{/if}
 			</p>
-			<div class="flex items-center gap-2 mt-0.5">
+			<div class="flex flex-wrap items-center gap-x-2 mt-0.5">
 				<span class="text-xs text-primary font-medium">{relativeDay(visit.scheduled_date)}</span>
 				<span class="text-xs text-muted">· {formatDate(visit.scheduled_date, 'weekday')}</span>
 				{#if visit.distanceKm !== null}
