@@ -4,6 +4,7 @@
 	import type { PageData } from './$types';
 	import { WEEKDAYS_SHORT } from '$lib/constants';
 	import { loadGoogleMaps } from '$lib/google-maps';
+	import { formatWorkingDays } from '$lib/utils/availability';
 
 	let addressInput: HTMLInputElement;
 
@@ -248,7 +249,8 @@
 					<div>
 						<label class="block text-xs text-muted mb-2">Working days</label>
 						<div class="flex gap-1.5 flex-wrap">
-							{#each dayLabels as label, d (label)}
+							{#each dayLabels as label, i (label)}
+								{@const d = i + 1}
 								<label class="cursor-pointer">
 									<input
 										type="checkbox"
@@ -258,7 +260,7 @@
 										onchange={() => {
 											editWorkingDays = editWorkingDays.includes(d)
 												? editWorkingDays.filter((x) => x !== d)
-												: [...editWorkingDays, d].sort();
+												: [...editWorkingDays, d].sort((a, b) => a - b);
 										}}
 										class="sr-only"
 									/>
@@ -316,7 +318,7 @@
 				<div class="px-4 py-3 flex gap-4">
 					<span class="text-sm text-muted w-24 flex-shrink-0">Works</span>
 					<span class="text-sm text-text">
-						{(member.working_days as number[]).map((d: number) => dayLabels[d]).join(', ')}
+						{formatWorkingDays(member.working_days)}
 					</span>
 				</div>
 			{/if}

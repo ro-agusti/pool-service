@@ -207,7 +207,8 @@
 					<div>
 						<label class="block text-xs text-muted mb-2">Working days</label>
 						<div class="flex gap-1.5 flex-wrap">
-							{#each dayLabels as label, d (label)}
+							{#each dayLabels as label, i (label)}
+								{@const d = i + 1}
 								<label class="cursor-pointer">
 									<input
 										type="checkbox"
@@ -217,7 +218,7 @@
 										onchange={() => {
 											workingDays = workingDays.includes(d)
 												? workingDays.filter((x) => x !== d)
-												: [...workingDays, d].sort();
+												: [...workingDays, d].sort((a, b) => a - b);
 										}}
 										class="sr-only"
 									/>
