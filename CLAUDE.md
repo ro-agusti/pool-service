@@ -43,27 +43,38 @@ npx vite build
 
 ## Use the shared helpers (don't re-implement)
 
-| Need                                                                    | Use                                                                                                                               |
-| ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Service-role client                                                     | `supabaseAdmin` from `$lib/server/supabase-admin`                                                                                 |
-| Check an id belongs to the org                                          | `$lib/server/guards`                                                                                                              |
-| Change a visit's status/date/technician                                 | `updateVisit` / `updateVisits` from `$lib/server/visits`. They write `visit_logs`; never insert into `visit_logs` by hand         |
-| Generate recurring visits for a plan                                    | `generatePlanVisits` from `$lib/server/visits`                                                                                    |
-| Xero access token                                                       | `getXeroToken` from `$lib/server/xero`                                                                                            |
-| "Today", add days, week, month                                          | `$lib/utils/dates` (`todayISO`, `addDays`, `dayOfWeek`, `weekOf`, `monthRange`)                                                   |
-| Time / recurrence / capitalize / display dates                          | `$lib/utils/format` (`formatTime`, `formatRecurrence`, `capitalize`, `formatDate`, `formatDayLabel`)                              |
-| Distance between coordinates                                            | `kmBetween` from `$lib/utils/geo`                                                                                                 |
-| Toggle a value in a Set held in `$state`                                | `toggled` from `$lib/utils/sets`                                                                                                  |
-| Weekdays, recurrences, AU states, pool types, time slots, status styles | `$lib/constants`                                                                                                                  |
-| Google Maps / Places                                                    | `loadGoogleMaps()`, `circleIcon()`, `latLng()`, `escapeHtml()` from `$lib/google-maps`. Never inject the Maps `<script>` yourself |
-| Water-test ranges, status, dosing, trend alerts                         | `$lib/water` (`WATER_PARAMS`, `waterStatus`, `dosingRecommendation`, `trendAlerts`)                                               |
-| Icons (chevrons, x, plus, check, edit, trash…)                          | `<Icon name="…" />` from `$lib/components/Icon.svelte`. Add new icons there instead of inlining `<svg>`                           |
-| Visit status pill                                                       | `<StatusBadge status={…} />`                                                                                                      |
-| Create/edit forms                                                       | `FormCard` + `CustomerFields` / `PropertyFields` / `PlanFields` in `$lib/components/forms`                                        |
-| Form/button styles                                                      | `.form-label`, `.form-input`, `.btn-primary`, `.btn-secondary` (in `src/app.css`)                                                 |
+| Need                                                                    | Use                                                                                                                                                                        |
+| ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Service-role client                                                     | `supabaseAdmin` from `$lib/server/supabase-admin`                                                                                                                          |
+| Check an id belongs to the org                                          | `$lib/server/guards`                                                                                                                                                       |
+| Change a visit's status/date/technician                                 | `updateVisit` / `updateVisits` from `$lib/server/visits`. They write `visit_logs`; never insert into `visit_logs` by hand                                                  |
+| Generate recurring visits for a plan                                    | `generatePlanVisits` from `$lib/server/visits`                                                                                                                             |
+| Xero access token                                                       | `getXeroToken` from `$lib/server/xero`                                                                                                                                     |
+| "Today", add days, week, month                                          | `$lib/utils/dates` (`todayISO`, `addDays`, `dayOfWeek`, `weekOf`, `monthRange`)                                                                                            |
+| Time / recurrence / capitalize / display dates                          | `$lib/utils/format` (`formatTime`, `formatRecurrence`, `capitalize`, `formatDate`, `formatDayLabel`)                                                                       |
+| Distance between coordinates                                            | `kmBetween` from `$lib/utils/geo`                                                                                                                                          |
+| Toggle a value in a Set held in `$state`                                | `toggled` from `$lib/utils/sets`                                                                                                                                           |
+| Weekdays, recurrences, AU states, pool types, time slots, status styles | `$lib/constants`                                                                                                                                                           |
+| Google Maps / Places                                                    | `loadGoogleMaps()`, `circleIcon()`, `latLng()`, `escapeHtml()` from `$lib/google-maps`. Never inject the Maps `<script>` yourself                                          |
+| Water-test ranges, status, dosing, trend alerts                         | `$lib/water` (`WATER_PARAMS`, `waterStatus`, `dosingRecommendation`, `trendAlerts`)                                                                                        |
+| Icons (chevrons, x, plus, check, edit, trash…)                          | `<Icon name="…" />` from `$lib/components/Icon.svelte`. Add new icons there instead of inlining `<svg>`                                                                    |
+| Google Maps: map, directions, AU address parsing                        | `createMap()`, `openDirections()`, `parseAuAddress()` from `$lib/google-maps`                                                                                              |
+| Status / technician colours                                             | `VISIT_STATUS_COLORS`, `visitStatusColor()`, `techColorMap()`, `UNASSIGNED_COLOR` in `$lib/constants`                                                                      |
+| Team member status (active/away/deactivated)                            | `memberStatus()` from `$lib/utils/availability`                                                                                                                            |
+| Browser upload to Supabase Storage                                      | `uploadPublicFile()` from `$lib/supabase/storage`                                                                                                                          |
+| Invoice PDF / email link                                                | `downloadInvoicePdf()`, `invoiceMailto()` from `$lib/invoice`                                                                                                              |
+| Generic UI                                                              | `DetailRows`, `ConfirmDeleteButton`, `SegmentedControl`, `CollapsibleSection`, `InvoiceStatusBadge`, `Spinner`, `XeroMark`, `WeekStrip`, `TechLegend` in `$lib/components` |
+| Form inputs                                                             | `AuAddressFields`, `AddressInput`, `PasswordInput`, `WorkingDaysPicker` in `$lib/components/forms`                                                                         |
+| Visit status pill                                                       | `<StatusBadge status={…} />`                                                                                                                                               |
+| Create/edit forms                                                       | `FormCard` + `CustomerFields` / `PropertyFields` / `PlanFields` in `$lib/components/forms`                                                                                 |
+| Form/button styles                                                      | `.form-label`, `.form-input`, `.btn-primary`, `.btn-secondary` (in `src/app.css`)                                                                                          |
 
 If you need something that isn't here and will be used in more than one place, add it to the
 matching `$lib` module instead of writing it inline in a route.
+
+Keep route pages short: put each section of a page in a component under
+`$lib/components/<area>/` (see `visits`, `route`, `team`, `customers`), and pure logic (no UI) in a
+`$lib` module.
 
 ## Dates
 
