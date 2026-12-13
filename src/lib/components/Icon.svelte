@@ -36,10 +36,17 @@
 		size?: number;
 		/** Overrides `currentColor`. */
 		stroke?: string;
+		strokeWidth?: number;
 		class?: string;
 	}
 
-	let { name, size = 16, stroke = 'currentColor', class: className = '' }: Props = $props();
+	let {
+		name,
+		size = 16,
+		stroke = 'currentColor',
+		strokeWidth = 2,
+		class: className = ''
+	}: Props = $props();
 </script>
 
 <svg
@@ -48,7 +55,7 @@
 	height={size}
 	fill="none"
 	{stroke}
-	stroke-width="2"
+	stroke-width={strokeWidth}
 	stroke-linecap="round"
 	stroke-linejoin="round"
 	viewBox="0 0 24 24"
