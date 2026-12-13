@@ -5,6 +5,7 @@ import type { PageServerLoad, Actions } from './$types';
 import { supabaseAdmin as admin } from '$lib/server/supabase-admin';
 import { generatePlanVisits, updateVisits } from '$lib/server/visits';
 import { todayISO } from '$lib/utils/dates';
+import { memberStatus } from '$lib/utils/availability';
 
 export const load: PageServerLoad = async ({ locals, params }) => {
 	if (locals.user?.role !== 'admin') throw redirect(303, '/settings');
@@ -20,13 +21,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 
 	if (!member) throw error(404, 'Team member not found');
 
-	// Compute status
-	let status: 'active' | 'away' | 'deactivated' = 'active';
-	if (member.active === false) {
-		status = 'deactivated';
-	} else if (member.away_from && member.away_to && today <= member.away_to) {
-		status = 'away';
-	}
+	const status = memberStatus(member, today);
 
 	const { data: plans } = await admin
 		.from('service_plans')
