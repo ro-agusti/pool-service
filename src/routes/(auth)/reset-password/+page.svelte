@@ -19,8 +19,20 @@
 
 	let supabase: ReturnType<typeof createClient>;
 
+	/** How long to wait for Supabase to exchange the reset link before giving up. */
+	const VERIFY_TIMEOUT_MS = 10_000;
+	const INVALID_LINK = 'This reset link is invalid or has expired.';
+
 	onMount(() => {
 		supabase = createClient(PUBLIC_SUPABASE_URL, PUBLIC_SUPABASE_ANON_KEY);
+
+		// Supabase redirects here with the error in the hash (or query) when the link is bad,
+		// e.g. #error=access_denied&error_code=otp_expired&error_description=…
+		const params = new URLSearchParams(window.location.hash.slice(1) || window.location.search);
+		if (params.get('error') || params.get('error_code')) {
+			sessionError = params.get('error_description')?.replace(/\+/g, ' ') || INVALID_LINK;
+			return;
+		}
 
 		const {
 			data: { subscription }
@@ -30,7 +42,19 @@
 			}
 		});
 
-		return () => subscription.unsubscribe();
+		// The link may already have been exchanged before the listener was attached.
+		supabase.auth.getSession().then(({ data }) => {
+			if (data.session) sessionReady = true;
+		});
+
+		const timeout = setTimeout(() => {
+			if (!sessionReady) sessionError = INVALID_LINK;
+		}, VERIFY_TIMEOUT_MS);
+
+		return () => {
+			clearTimeout(timeout);
+			subscription.unsubscribe();
+		};
 	});
 
 	async function handleSubmit() {
