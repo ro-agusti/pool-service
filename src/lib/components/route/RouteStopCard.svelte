@@ -29,7 +29,7 @@
 			<p class="text-xs text-muted truncate">
 				{stop.address}{#if stop.suburb}, {stop.suburb}{/if}
 			</p>
-			<div class="flex items-center gap-2 mt-0.5">
+			<div class="flex flex-wrap items-center gap-x-2 mt-0.5">
 				{#if stop.arrival}
 					<span class="text-xs text-primary font-medium">{formatTime(stop.arrival)}</span>
 				{/if}

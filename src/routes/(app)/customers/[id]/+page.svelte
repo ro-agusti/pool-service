@@ -17,17 +17,17 @@
 	<div class="mb-6">
 		<a href="/customers" class="text-sm text-muted hover:text-text transition-colors">← Customers</a
 		>
-		<div class="flex items-center justify-between mt-2">
-			<div class="flex items-center gap-3">
+		<div class="flex items-center justify-between gap-3 mt-2">
+			<div class="flex items-center gap-3 min-w-0">
 				<div
 					class="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0"
 				>
 					<span class="text-primary font-medium">{customer.name.charAt(0).toUpperCase()}</span>
 				</div>
-				<h1 class="text-2xl font-semibold text-text">{customer.name}</h1>
+				<h1 class="text-2xl font-semibold text-text break-words min-w-0">{customer.name}</h1>
 			</div>
 			{#if isAdmin}
-				<div class="flex items-center gap-2">
+				<div class="flex items-center gap-2 flex-shrink-0">
 					<a
 						href="/customers/{customer.id}/edit"
 						class="p-2 border border-border rounded-lg text-muted hover:text-text hover:bg-surface transition-colors"

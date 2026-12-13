@@ -64,8 +64,8 @@
 			<a href={backHref} class="text-sm text-muted hover:text-text transition-colors">{backLabel}</a
 			>
 		</div>
-		<div class="flex items-start justify-between">
-			<div>
+		<div class="flex items-start justify-between gap-3">
+			<div class="min-w-0">
 				<h1 class="text-xl font-semibold text-text">{visit.properties?.customers?.name ?? '—'}</h1>
 				<p class="text-sm text-muted mt-0.5">
 					{visit.properties?.address}{#if visit.properties?.suburb}, {visit.properties.suburb}{/if}

@@ -20,8 +20,8 @@
 		>
 			← {customer?.name}
 		</a>
-		<div class="flex items-start justify-between mt-2">
-			<div>
+		<div class="flex items-start justify-between gap-3 mt-2">
+			<div class="min-w-0">
 				<h1 class="text-xl font-semibold text-text">{property.address}</h1>
 				<p class="text-sm text-muted mt-0.5">
 					{[property.suburb, property.state, property.postcode].filter(Boolean).join(' ')}
@@ -30,7 +30,7 @@
 			<a
 				href="{propertyHref}/edit"
 				aria-label="Edit property"
-				class="p-2 border border-border rounded-lg text-muted hover:text-text hover:bg-surface transition-colors"
+				class="flex-shrink-0 p-2 border border-border rounded-lg text-muted hover:text-text hover:bg-surface transition-colors"
 			>
 				<Icon name="edit" />
 			</a>
