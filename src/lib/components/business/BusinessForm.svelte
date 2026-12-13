@@ -8,16 +8,21 @@
 	interface Props {
 		/** Current settings, or null the first time. */
 		org: InvoiceOrg | null;
+		/** Result of a failed save: message plus the submitted values. */
+		failure?: ({ error: string } & Partial<InvoiceOrg>) | null;
 		/** Shown only when there are saved settings to go back to. */
 		oncancel?: () => void;
 		onsaved: () => void;
 	}
 
-	let { org, oncancel, onsaved }: Props = $props();
+	let { org, failure, oncancel, onsaved }: Props = $props();
+
+	/** What the inputs show: the values from a failed save, else the saved settings. */
+	const values = $derived(failure ?? org);
 
 	// Initial value only; the uploader owns it while the form is open.
 	// svelte-ignore state_referenced_locally
-	let logoUrl = $state(org?.logo_url ?? '');
+	let logoUrl = $state(failure?.logo_url ?? org?.logo_url ?? '');
 	let saving = $state(false);
 
 	const labelClass = 'block text-xs font-medium text-muted mb-1';
@@ -30,13 +35,19 @@
 	action="?/save"
 	use:enhance={() => {
 		saving = true;
-		return async ({ update }) => {
+		return async ({ update, result }) => {
 			await update();
 			saving = false;
-			onsaved();
+			if (result.type === 'success') onsaved();
 		};
 	}}
 >
+	{#if failure?.error}
+		<div class="mb-3 px-4 py-3 bg-red-50 border border-red-200 rounded-xl text-sm text-danger">
+			{failure.error}
+		</div>
+	{/if}
+
 	<div class="bg-card border border-border rounded-xl p-4 space-y-3">
 		<LogoUploader bind:url={logoUrl} />
 
@@ -46,7 +57,7 @@
 				id="business_name"
 				name="business_name"
 				type="text"
-				value={org?.business_name ?? ''}
+				value={values?.business_name ?? ''}
 				placeholder="Clearwave Pool Services"
 				class={inputClass}
 			/>
@@ -58,7 +69,7 @@
 				id="abn"
 				name="abn"
 				type="text"
-				value={org?.abn ?? ''}
+				value={values?.abn ?? ''}
 				placeholder="12 345 678 901"
 				class={inputClass}
 			/>
@@ -71,7 +82,7 @@
 					id="phone"
 					name="phone"
 					type="text"
-					value={org?.phone ?? ''}
+					value={values?.phone ?? ''}
 					placeholder="0400 000 000"
 					class={inputClass}
 				/>
@@ -82,7 +93,7 @@
 					id="email"
 					name="email"
 					type="email"
-					value={org?.email ?? ''}
+					value={values?.email ?? ''}
 					placeholder="hello@business.com.au"
 					class={inputClass}
 				/>
@@ -90,7 +101,7 @@
 		</div>
 
 		<AuAddressFields
-			values={org ?? {}}
+			values={values ?? {}}
 			streetLabel="Address"
 			compact
 			placeholders={{ suburb: 'Manly', postcode: '2095' }}

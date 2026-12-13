@@ -1,10 +1,10 @@
 <script lang="ts">
-	import type { PageData } from './$types';
+	import type { ActionData, PageData } from './$types';
 	import Icon from '$lib/components/Icon.svelte';
 	import BusinessDetails from '$lib/components/business/BusinessDetails.svelte';
 	import BusinessForm from '$lib/components/business/BusinessForm.svelte';
 
-	let { data }: { data: PageData } = $props();
+	let { data, form }: { data: PageData; form: ActionData } = $props();
 	let { orgSettings } = $derived(data);
 
 	// Start in the form the first time, when there are no settings yet.
@@ -34,6 +34,7 @@
 	{:else}
 		<BusinessForm
 			org={orgSettings}
+			failure={form?.error ? { ...form, error: form.error } : null}
 			oncancel={orgSettings ? () => (editing = false) : undefined}
 			onsaved={() => (editing = false)}
 		/>
