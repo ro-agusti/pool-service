@@ -16,7 +16,11 @@
 		| 'trash'
 		| 'eye'
 		| 'file-text'
-		| 'mail';
+		| 'mail'
+		| 'crosshair'
+		| 'globe'
+		| 'search'
+		| 'navigation';
 </script>
 
 <script lang="ts">
@@ -83,5 +87,25 @@
 		<path
 			d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"
 		/><polyline points="22,6 12,13 2,6" />
+	{:else if name === 'crosshair'}
+		<circle cx="12" cy="12" r="10" /><circle cx="12" cy="12" r="3" /><line
+			x1="12"
+			y1="2"
+			x2="12"
+			y2="5"
+		/><line x1="12" y1="19" x2="12" y2="22" /><line x1="2" y1="12" x2="5" y2="12" /><line
+			x1="19"
+			y1="12"
+			x2="22"
+			y2="12"
+		/>
+	{:else if name === 'globe'}
+		<circle cx="12" cy="12" r="10" /><line x1="2" y1="12" x2="22" y2="12" /><path
+			d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"
+		/>
+	{:else if name === 'search'}
+		<circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
+	{:else if name === 'navigation'}
+		<polygon points="3 11 22 2 13 21 11 13 3 11" />
 	{/if}
 </svg>

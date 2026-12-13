@@ -36,3 +36,17 @@ export const VISIT_STATUS_STYLES: Record<VisitStatus, string> = {
 	skipped: 'bg-slate-100 text-slate-500 border-slate-200',
 	cancelled: 'bg-red-50 text-red-400 border-red-200'
 };
+
+/** Hex colour for each visit status (map markers, numbered stops). */
+export const VISIT_STATUS_COLORS: Record<VisitStatus, string> = {
+	pending: '#0EA5E9',
+	in_progress: '#F59E0B',
+	completed: '#22C55E',
+	skipped: '#94A3B8',
+	cancelled: '#EF4444'
+};
+
+/** Colour for a status string from the database, falling back to `pending`. */
+export function visitStatusColor(status: string | null | undefined): string {
+	return VISIT_STATUS_COLORS[status as VisitStatus] ?? VISIT_STATUS_COLORS.pending;
+}

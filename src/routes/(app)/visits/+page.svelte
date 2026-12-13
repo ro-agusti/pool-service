@@ -10,7 +10,7 @@
 	import VisitCard, { type VisitPanel } from '$lib/components/visits/VisitCard.svelte';
 	import VisitRow from '$lib/components/visits/VisitRow.svelte';
 	import WeekCoverage from '$lib/components/visits/WeekCoverage.svelte';
-	import WeekStrip from '$lib/components/visits/WeekStrip.svelte';
+	import WeekStrip from '$lib/components/WeekStrip.svelte';
 
 	let { data }: { data: PageData } = $props();
 	let {

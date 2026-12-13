@@ -3,6 +3,7 @@
 	(JSON array of public URLs).
 -->
 <script lang="ts">
+	import Spinner from '$lib/components/Spinner.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import { createClient } from '@supabase/supabase-js';
 	import { PUBLIC_SUPABASE_URL, PUBLIC_SUPABASE_ANON_KEY } from '$env/static/public';
@@ -64,22 +65,7 @@
 				: ''}"
 		>
 			{#if uploading}
-				<svg
-					class="animate-spin text-muted"
-					xmlns="http://www.w3.org/2000/svg"
-					width="20"
-					height="20"
-					fill="none"
-					viewBox="0 0 24 24"
-					><circle
-						class="opacity-25"
-						cx="12"
-						cy="12"
-						r="10"
-						stroke="currentColor"
-						stroke-width="4"
-					/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" /></svg
-				>
+				<Spinner size={20} class="text-muted" />
 			{:else}
 				<Icon name="plus" size={20} class="text-muted" />
 				<span class="text-xs text-muted mt-1">Add photo</span>

@@ -3,7 +3,8 @@
 	import type { PageData } from './$types';
 	import { addDays } from '$lib/utils/dates';
 	import StatusBadge from '$lib/components/StatusBadge.svelte';
-	import { WEEKDAYS_SHORT } from '$lib/constants';
+	import { formatDayLabel } from '$lib/utils/format';
+	import WeekStrip from '$lib/components/WeekStrip.svelte';
 	import { circleIcon, escapeHtml, latLng, loadGoogleMaps } from '$lib/google-maps';
 
 	let { data }: { data: PageData } = $props();
@@ -27,16 +28,6 @@
 	let techColorMap = $derived(
 		Object.fromEntries(technicians.map((t, i) => [t.id, techColors[i % techColors.length]]))
 	);
-
-	function formatDate(dateStr: string): string {
-		if (dateStr === today) return 'Today';
-		if (dateStr === addDays(today, 1)) return 'Tomorrow';
-		return new Date(dateStr + 'T00:00:00').toLocaleDateString('en-AU', {
-			weekday: 'short',
-			day: 'numeric',
-			month: 'short'
-		});
-	}
 
 	function changeWeek(offset: number) {
 		const newDate = addDays(selectedDate, offset * 7);
@@ -103,86 +94,23 @@
 			<div>
 				<h1 class="text-xl font-semibold text-text">Team overview</h1>
 				<p class="text-sm text-muted">
-					{formatDate(selectedDate)} · {visits.length} visit{visits.length !== 1 ? 's' : ''} across {technicians.length}
+					{formatDayLabel(selectedDate, today)} · {visits.length} visit{visits.length !== 1
+						? 's'
+						: ''} across {technicians.length}
 					technician{technicians.length !== 1 ? 's' : ''}
 				</p>
 			</div>
 		</div>
 	</div>
 
-	<!-- Week strip -->
-	<div class="bg-card border border-border rounded-xl mb-4 overflow-hidden">
-		<div class="flex items-center justify-between px-4 py-2 border-b border-border">
-			<button
-				onclick={() => changeWeek(-1)}
-				class="p-1 text-muted hover:text-text transition-colors"
-			>
-				<svg
-					xmlns="http://www.w3.org/2000/svg"
-					width="16"
-					height="16"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="2"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-					viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6" /></svg
-				>
-			</button>
-			<p class="text-sm font-medium text-text">
-				{new Date(selectedDate + 'T00:00:00').toLocaleDateString('en-AU', {
-					month: 'long',
-					year: 'numeric'
-				})}
-			</p>
-			<button
-				onclick={() => changeWeek(1)}
-				class="p-1 text-muted hover:text-text transition-colors"
-			>
-				<svg
-					xmlns="http://www.w3.org/2000/svg"
-					width="16"
-					height="16"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="2"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-					viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6" /></svg
-				>
-			</button>
-		</div>
-		<div class="grid grid-cols-7 px-2 py-2">
-			{#each weekDates as wd, i (wd.date)}
-				{@const days = WEEKDAYS_SHORT}
-				<a
-					href="/route/overview?date={wd.date}"
-					class="flex flex-col items-center gap-1 py-1.5 rounded-lg transition-colors
-            {wd.date === selectedDate ? 'bg-primary' : 'hover:bg-surface'}"
-				>
-					<span class="text-xs {wd.date === selectedDate ? 'text-white' : 'text-muted'}"
-						>{days[i]}</span
-					>
-					<span
-						class="text-sm font-medium {wd.date === selectedDate
-							? 'text-white'
-							: wd.date === today
-								? 'text-primary'
-								: 'text-text'}"
-					>
-						{Number(wd.date.split('-')[2])}
-					</span>
-					<span
-						class="w-1 h-1 rounded-full {wd.hasVisits
-							? wd.date === selectedDate
-								? 'bg-white'
-								: 'bg-primary'
-							: 'bg-transparent'}"
-					></span>
-				</a>
-			{/each}
-		</div>
-	</div>
+	<WeekStrip
+		{weekDates}
+		{selectedDate}
+		{today}
+		hrefFor={(date) => `/route/overview?date=${date}`}
+		onchangeweek={changeWeek}
+		class="mb-4"
+	/>
 
 	<!-- Legend -->
 	{#if technicians.length > 0}

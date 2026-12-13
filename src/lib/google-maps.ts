@@ -56,3 +56,19 @@ export function latLng(p: {
 }): google.maps.LatLngLiteral | null {
 	return p.lat != null && p.lng != null ? { lat: p.lat, lng: p.lng } : null;
 }
+
+/** Opens Google Maps driving directions to a point in a new tab; does nothing without coordinates. */
+export function openDirections(target: {
+	lat: number | null;
+	lng: number | null;
+	address?: string | null;
+}): void {
+	if (target.lat == null || target.lng == null) return;
+	const params = new URLSearchParams({
+		api: '1',
+		destination: `${target.lat},${target.lng}`,
+		destination_place_name: target.address ?? '',
+		travelmode: 'driving'
+	});
+	window.open(`https://www.google.com/maps/dir/?${params}`, '_blank');
+}
