@@ -2,6 +2,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import type { PageData } from './$types';
 	import { daysInMonth, addDays, dayOfWeek } from '$lib/utils/dates';
 	import StatusBadge from '$lib/components/StatusBadge.svelte';
@@ -24,9 +25,21 @@
 	let rescheduleVisitId = $state<string | null>(null);
 	let rescheduleDate = $state('');
 	let rescheduleTechId = $state('');
-	let view = $state<'day' | 'week' | 'month'>('day');
 	let skipVisitId = $state<string | null>(null);
 	let skipReason = $state('');
+
+	type View = 'day' | 'week' | 'month';
+	const VIEWS: readonly View[] = ['day', 'week', 'month'];
+	let view = $derived.by((): View => {
+		const v = page.url.searchParams.get('view');
+		return VIEWS.find((x) => x === v) ?? 'day';
+	});
+
+	/** Navigate keeping the view in the URL (`day` is the default, so it's omitted). */
+	function navigate(date: string, nextView: View = view) {
+		const viewParam = nextView === 'day' ? '' : `&view=${nextView}`;
+		goto(`?date=${date}${viewParam}`, { noScroll: true });
+	}
 
 	const days = WEEKDAYS_SHORT;
 	const monthNames = [
@@ -67,7 +80,7 @@
 	});
 
 	function changeWeek(offset: number) {
-		goto(`?date=${addDays(selectedDate, offset * 7)}`);
+		navigate(addDays(selectedDate, offset * 7));
 	}
 
 	function changeMonth(offset: number) {
@@ -82,12 +95,11 @@
 			nm = 12;
 			ny--;
 		}
-		goto(`?date=${ny}-${String(nm).padStart(2, '0')}-01`);
+		navigate(`${ny}-${String(nm).padStart(2, '0')}-01`);
 	}
 
 	function selectDay(date: string) {
-		view = 'day';
-		goto(`?date=${date}`);
+		navigate(date, 'day');
 	}
 </script>
 
@@ -95,7 +107,7 @@
 	<!-- Toggle -->
 	<div class="flex items-center gap-1 mb-4 bg-surface border border-border rounded-lg p-1 w-fit">
 		<button
-			onclick={() => (view = 'day')}
+			onclick={() => navigate(selectedDate, 'day')}
 			class="px-3 py-1 text-sm rounded-md transition-colors {view === 'day'
 				? 'bg-white text-text font-medium shadow-sm'
 				: 'text-muted hover:text-text'}"
@@ -103,7 +115,7 @@
 			Day
 		</button>
 		<button
-			onclick={() => (view = 'week')}
+			onclick={() => navigate(selectedDate, 'week')}
 			class="px-3 py-1 text-sm rounded-md transition-colors {view === 'week'
 				? 'bg-white text-text font-medium shadow-sm'
 				: 'text-muted hover:text-text'}"
@@ -111,7 +123,7 @@
 			Week
 		</button>
 		<button
-			onclick={() => (view = 'month')}
+			onclick={() => navigate(selectedDate, 'month')}
 			class="px-3 py-1 text-sm rounded-md transition-colors {view === 'month'
 				? 'bg-white text-text font-medium shadow-sm'
 				: 'text-muted hover:text-text'}"
@@ -371,7 +383,7 @@
 						{@const isSelected = cell === selectedDate}
 						{@const isToday = cell === today}
 						<button
-							onclick={() => selectDay(cell)}
+							onclick={() => navigate(cell)}
 							class="min-h-[52px] p-1.5 flex flex-col items-center gap-1 transition-colors {i %
 								7 !==
 							6
@@ -497,7 +509,7 @@
 			<div class="grid grid-cols-7 px-2 py-2">
 				{#each weekDates as wd, i (wd.date)}
 					<button
-						onclick={() => goto(`?date=${wd.date}`)}
+						onclick={() => navigate(wd.date)}
 						class="flex flex-col items-center gap-1 py-1.5 rounded-lg transition-colors {wd.date ===
 						selectedDate
 							? 'bg-primary'
