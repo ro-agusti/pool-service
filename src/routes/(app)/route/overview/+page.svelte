@@ -7,7 +7,7 @@
 	import WeekStrip from '$lib/components/WeekStrip.svelte';
 	import TechLegend from '$lib/components/TechLegend.svelte';
 	import { UNASSIGNED_COLOR, techColorMap } from '$lib/constants';
-	import { circleIcon, escapeHtml, latLng, loadGoogleMaps } from '$lib/google-maps';
+	import { circleIcon, escapeHtml, latLng, createMap, loadGoogleMaps } from '$lib/google-maps';
 
 	let { data }: { data: PageData } = $props();
 	let { visits, technicians, selectedDate, today, weekDates } = $derived(data);
@@ -29,17 +29,7 @@
 	function initMap() {
 		if (!mapEl) return;
 
-		map = new google.maps.Map(mapEl, {
-			zoom: 11,
-			center: { lat: -26.65, lng: 153.09 },
-			mapTypeControl: false,
-			streetViewControl: false,
-			fullscreenControl: false,
-			styles: [
-				{ featureType: 'poi', stylers: [{ visibility: 'off' }] },
-				{ featureType: 'transit', stylers: [{ visibility: 'off' }] }
-			]
-		});
+		map = createMap(mapEl);
 
 		const bounds = new google.maps.LatLngBounds();
 

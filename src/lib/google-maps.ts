@@ -120,3 +120,24 @@ export function parseAuAddress(components: google.maps.GeocoderAddressComponent[
 	address.street = `${number} ${route}`.trim();
 	return address;
 }
+
+/** Default map centre (Sunshine Coast) when there is nothing to fit. */
+export const DEFAULT_CENTER: google.maps.LatLngLiteral = { lat: -26.65, lng: 153.09 };
+
+/** A map with the app's standard options: no POI/transit labels, no extra controls. */
+export function createMap(
+	el: HTMLElement,
+	center: google.maps.LatLngLiteral = DEFAULT_CENTER
+): google.maps.Map {
+	return new google.maps.Map(el, {
+		zoom: 11,
+		center,
+		mapTypeControl: false,
+		streetViewControl: false,
+		fullscreenControl: false,
+		styles: [
+			{ featureType: 'poi', stylers: [{ visibility: 'off' }] },
+			{ featureType: 'transit', stylers: [{ visibility: 'off' }] }
+		]
+	});
+}

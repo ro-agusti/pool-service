@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import type { PageData } from './$types';
 	import { UNASSIGNED_COLOR, techColorMap } from '$lib/constants';
-	import { circleIcon, latLng, loadGoogleMaps } from '$lib/google-maps';
+	import { circleIcon, latLng, createMap, loadGoogleMaps } from '$lib/google-maps';
 	import { computeAssignments, isChange, type Assignment } from '$lib/utils/auto-assign';
 	import Icon from '$lib/components/Icon.svelte';
 	import Spinner from '$lib/components/Spinner.svelte';
@@ -38,17 +38,7 @@
 
 	onMount(() => {
 		loadGoogleMaps().then(() => {
-			map = new google.maps.Map(mapEl, {
-				zoom: 11,
-				center: { lat: -26.65, lng: 153.09 },
-				mapTypeControl: false,
-				streetViewControl: false,
-				fullscreenControl: false,
-				styles: [
-					{ featureType: 'poi', stylers: [{ visibility: 'off' }] },
-					{ featureType: 'transit', stylers: [{ visibility: 'off' }] }
-				]
-			});
+			map = createMap(mapEl);
 		});
 	});
 
