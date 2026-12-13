@@ -3,22 +3,24 @@
 	import Icon from '$lib/components/Icon.svelte';
 
 	interface Props {
-		value: string;
+		value?: string;
 		name?: string;
 		id?: string;
 		placeholder?: string;
 		required?: boolean;
+		minlength?: number;
 		autocomplete?: 'current-password' | 'new-password' | 'off';
 		/** Classes of the input (the toggle sits inside it on the right). */
 		class?: string;
 	}
 
 	let {
-		value = $bindable(),
+		value = $bindable(''),
 		name = 'password',
 		id,
 		placeholder,
 		required = false,
+		minlength,
 		autocomplete,
 		class:
 			className = 'w-full px-3 py-2 text-sm border border-border rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-primary'
@@ -35,6 +37,7 @@
 		bind:value
 		{placeholder}
 		{required}
+		{minlength}
 		{autocomplete}
 		class="{className} pr-10"
 	/>
