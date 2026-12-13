@@ -20,7 +20,9 @@
 		| 'crosshair'
 		| 'globe'
 		| 'search'
-		| 'navigation';
+		| 'navigation'
+		| 'phone'
+		| 'check-square';
 </script>
 
 <script lang="ts">
@@ -107,5 +109,13 @@
 		<circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
 	{:else if name === 'navigation'}
 		<polygon points="3 11 22 2 13 21 11 13 3 11" />
+	{:else if name === 'phone'}
+		<path
+			d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 12 19.79 19.79 0 0 1 1.64 3.43 2 2 0 0 1 3.6 1.25h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 8.91a16 16 0 0 0 6.06 6.06l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"
+		/>
+	{:else if name === 'check-square'}
+		<path d="M9 11l3 3L22 4" /><path
+			d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"
+		/>
 	{/if}
 </svg>
