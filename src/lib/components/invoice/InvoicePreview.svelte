@@ -2,18 +2,11 @@
 <script lang="ts">
 	import { orgAddress, type InvoiceDocument } from '$lib/invoice';
 	import { formatDate } from '$lib/utils/format';
+	import InvoiceStatusBadge from '$lib/components/InvoiceStatusBadge.svelte';
 	import XeroMark from './XeroMark.svelte';
 
 	let { doc, xeroInvoiceId }: { doc: InvoiceDocument; xeroInvoiceId: string | null | undefined } =
 		$props();
-
-	const statusClass = $derived(
-		doc.invoice?.status === 'paid'
-			? 'bg-green-50 text-green-600 border-green-200'
-			: doc.invoice?.status === 'overdue'
-				? 'bg-red-50 text-red-500 border-red-200'
-				: 'bg-amber-50 text-amber-600 border-amber-200'
-	);
 </script>
 
 <div class="bg-card border border-border rounded-xl overflow-hidden mb-4">
@@ -38,11 +31,7 @@
 				<p class="text-xs text-muted mt-1">Date</p>
 				<p class="text-sm font-medium text-text">{formatDate(doc.date, 'long')}</p>
 				{#if doc.invoice}
-					<span
-						class="text-xs px-2 py-0.5 rounded-full border mt-1 inline-block capitalize {statusClass}"
-					>
-						{doc.invoice.status}
-					</span>
+					<div class="mt-1"><InvoiceStatusBadge status={doc.invoice.status} /></div>
 				{/if}
 				{#if xeroInvoiceId}
 					<div class="flex items-center justify-end gap-1 mt-2">

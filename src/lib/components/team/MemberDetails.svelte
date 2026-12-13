@@ -1,5 +1,6 @@
 <!-- Read-only details of a team member: phone, address, role, working days and workload. -->
 <script lang="ts">
+	import DetailRows from '$lib/components/DetailRows.svelte';
 	import { formatWorkingDays } from '$lib/utils/availability';
 
 	interface Props {
@@ -25,13 +26,4 @@
 	]);
 </script>
 
-<div class="bg-card border border-border rounded-xl divide-y divide-border mb-6">
-	{#each rows as row (row.label)}
-		{#if row.value}
-			<div class="px-4 py-3 flex gap-4">
-				<span class="text-sm text-muted w-24 flex-shrink-0">{row.label}</span>
-				<span class="text-sm text-text {row.capitalize ? 'capitalize' : ''}">{row.value}</span>
-			</div>
-		{/if}
-	{/each}
-</div>
+<DetailRows {rows} class="mb-6" />

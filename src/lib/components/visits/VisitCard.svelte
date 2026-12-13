@@ -25,6 +25,7 @@
 
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import InvoiceStatusBadge from '$lib/components/InvoiceStatusBadge.svelte';
 	import StatusBadge from '$lib/components/StatusBadge.svelte';
 	import ReschedulePanel, { type RescheduleTechnician } from './ReschedulePanel.svelte';
 	import { formatRecurrence, formatTime } from '$lib/utils/format';
@@ -75,13 +76,7 @@
 			<div class="flex flex-col items-end gap-1 flex-shrink-0">
 				<StatusBadge status={visit.status} />
 				{#if invoice}
-					<span
-						class="text-xs px-2 py-0.5 rounded-full border capitalize {invoice.status === 'paid'
-							? 'bg-green-50 text-green-600 border-green-200'
-							: 'bg-amber-50 text-amber-600 border-amber-200'}"
-					>
-						$ {invoice.status}
-					</span>
+					<InvoiceStatusBadge status={invoice.status} prefix="$" />
 				{/if}
 			</div>
 		</div>

@@ -3,8 +3,7 @@
 	a two-step permanent delete. Posts to `?/deleteTechnician` of the team page.
 -->
 <script lang="ts">
-	import { enhance } from '$app/forms';
-	import Icon from '$lib/components/Icon.svelte';
+	import ConfirmDeleteButton from '$lib/components/ConfirmDeleteButton.svelte';
 	import type { MemberStatus } from '$lib/utils/availability';
 	import { formatDate } from '$lib/utils/format';
 	import MemberAvatar from './MemberAvatar.svelte';
@@ -23,8 +22,6 @@
 	}
 
 	let { member, isCurrentUser }: Props = $props();
-
-	let confirmingDelete = $state(false);
 
 	const badge = $derived.by(() => {
 		if (member.status === 'away') {
@@ -69,36 +66,10 @@
 	</a>
 
 	{#if canDelete}
-		{#if confirmingDelete}
-			<form
-				method="POST"
-				action="?/deleteTechnician"
-				use:enhance={() => {
-					return async ({ update }) => {
-						await update();
-						confirmingDelete = false;
-					};
-				}}
-				class="flex items-center gap-1"
-			>
-				<input type="hidden" name="userId" value={member.id} />
-				<span class="text-xs text-muted">Sure?</span>
-				<button type="submit" class="text-xs px-2 py-1 bg-danger text-white rounded-lg">Yes</button>
-				<button
-					type="button"
-					onclick={() => (confirmingDelete = false)}
-					class="text-xs px-2 py-1 border border-border rounded-lg hover:bg-surface">No</button
-				>
-			</form>
-		{:else}
-			<button
-				onclick={() => (confirmingDelete = true)}
-				class="p-1.5 text-muted hover:text-danger border border-border rounded-lg hover:bg-red-50 transition-colors"
-				title="Delete permanently"
-				aria-label="Delete permanently"
-			>
-				<Icon name="trash" size={14} />
-			</button>
-		{/if}
+		<ConfirmDeleteButton
+			action="?/deleteTechnician"
+			fields={{ userId: member.id }}
+			title="Delete permanently"
+		/>
 	{/if}
 </div>

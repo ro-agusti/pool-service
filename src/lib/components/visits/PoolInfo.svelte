@@ -1,5 +1,6 @@
 <!-- Pool type, volume, equipment and property notes; rows without a value are hidden. -->
 <script lang="ts">
+	import DetailRows from '$lib/components/DetailRows.svelte';
 	import type { PoolEquipment } from '$lib/database';
 
 	interface Props {
@@ -14,27 +15,18 @@
 	let { property, equipment }: Props = $props();
 
 	const rows = $derived([
-		{ label: 'Pool type', value: property?.pool_type },
+		{ label: 'Pool type', value: property?.pool_type, capitalize: true },
 		{
 			label: 'Volume',
 			value: property?.pool_volume_litres
 				? `${property.pool_volume_litres.toLocaleString()}L`
 				: null
 		},
-		{ label: 'Pump', value: equipment?.pump },
-		{ label: 'Filter', value: equipment?.filter },
-		{ label: 'Chlorinator', value: equipment?.chlorinator },
-		{ label: 'Notes', value: property?.notes }
+		{ label: 'Pump', value: equipment?.pump, capitalize: true },
+		{ label: 'Filter', value: equipment?.filter, capitalize: true },
+		{ label: 'Chlorinator', value: equipment?.chlorinator, capitalize: true },
+		{ label: 'Notes', value: property?.notes, capitalize: true }
 	]);
 </script>
 
-<div class="bg-card border border-border rounded-xl divide-y divide-border mb-4">
-	{#each rows as row (row.label)}
-		{#if row.value}
-			<div class="px-4 py-3 flex gap-4">
-				<span class="text-sm text-muted w-24 flex-shrink-0">{row.label}</span>
-				<span class="text-sm text-text capitalize">{row.value}</span>
-			</div>
-		{/if}
-	{/each}
-</div>
+<DetailRows {rows} class="mb-4" />
