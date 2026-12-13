@@ -24,7 +24,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 
 	const { data: rawTechs } = await admin
 		.from('users')
-		.select('id, name, lat, lng, address')
+		.select('id, name, lat, lng, address, working_days')
 		.eq('org_id', locals.user!.org_id)
 		.eq('active', true)
 		.order('name');

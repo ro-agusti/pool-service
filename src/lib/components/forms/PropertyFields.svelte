@@ -1,8 +1,7 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
-	import { AU_STATES, POOL_TYPES } from '$lib/constants';
+	import { POOL_TYPES } from '$lib/constants';
 	import { capitalize } from '$lib/utils/format';
-	import { loadGoogleMaps } from '$lib/google-maps';
+	import AuAddressFields from './AuAddressFields.svelte';
 
 	type PropertyValues = {
 		address?: string | null;
@@ -15,120 +14,9 @@
 	};
 
 	let { values = {}, hint }: { values?: PropertyValues; hint: string } = $props();
-
-	let addressInput: HTMLInputElement;
-	let suburbInput: HTMLInputElement;
-	let stateSelect: HTMLSelectElement;
-	let postcodeInput: HTMLInputElement;
-
-	const STATE_ABBREVIATIONS: Record<string, string> = {
-		'New South Wales': 'NSW',
-		Victoria: 'VIC',
-		Queensland: 'QLD',
-		'Western Australia': 'WA',
-		'South Australia': 'SA',
-		Tasmania: 'TAS',
-		'Australian Capital Territory': 'ACT',
-		'Northern Territory': 'NT'
-	};
-
-	onMount(() => {
-		loadGoogleMaps().then(initAutocomplete);
-	});
-
-	/** Google Places autocomplete: fills street, suburb, state and postcode from the selected place. */
-	function initAutocomplete() {
-		const autocomplete = new google.maps.places.Autocomplete(addressInput, {
-			componentRestrictions: { country: 'au' },
-			fields: ['address_components'],
-			types: ['address']
-		});
-
-		autocomplete.addListener('place_changed', () => {
-			const place = autocomplete.getPlace();
-			if (!place.address_components) return;
-
-			let streetNumber = '';
-			let streetName = '';
-
-			for (const component of place.address_components) {
-				switch (component.types[0]) {
-					case 'street_number':
-						streetNumber = component.long_name;
-						break;
-					case 'route':
-						streetName = component.long_name;
-						break;
-					case 'locality':
-						suburbInput.value = component.long_name;
-						break;
-					case 'administrative_area_level_1':
-						stateSelect.value = STATE_ABBREVIATIONS[component.long_name] ?? component.short_name;
-						break;
-					case 'postal_code':
-						postcodeInput.value = component.long_name;
-						break;
-				}
-			}
-
-			// Street address only (number + name); suburb/state/postcode have their own fields
-			if (streetNumber || streetName) {
-				addressInput.value = `${streetNumber} ${streetName}`.trim();
-			}
-		});
-	}
 </script>
 
-<div>
-	<label for="address" class="form-label">Street address <span class="text-danger">*</span></label>
-	<input
-		id="address"
-		name="address"
-		type="text"
-		required
-		bind:this={addressInput}
-		value={values.address ?? ''}
-		class="form-input"
-		placeholder="Start typing an address..."
-	/>
-</div>
-
-<div class="grid grid-cols-2 gap-3">
-	<div>
-		<label for="suburb" class="form-label">Suburb</label>
-		<input
-			id="suburb"
-			name="suburb"
-			type="text"
-			bind:this={suburbInput}
-			value={values.suburb ?? ''}
-			class="form-input"
-			placeholder="Bondi"
-		/>
-	</div>
-	<div>
-		<label for="state" class="form-label">State</label>
-		<select id="state" name="state" bind:this={stateSelect} class="form-input">
-			{#each AU_STATES as s (s)}
-				<option value={s} selected={values.state === s}>{s}</option>
-			{/each}
-		</select>
-	</div>
-</div>
-
-<div>
-	<label for="postcode" class="form-label">Postcode</label>
-	<input
-		id="postcode"
-		name="postcode"
-		type="text"
-		maxlength="4"
-		bind:this={postcodeInput}
-		value={values.postcode ?? ''}
-		class="form-input"
-		placeholder="2026"
-	/>
-</div>
+<AuAddressFields {values} required />
 
 <div class="grid grid-cols-2 gap-3">
 	<div>

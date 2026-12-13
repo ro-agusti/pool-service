@@ -4,6 +4,8 @@ import { belongsToOrg } from '$lib/server/guards';
 import { updateVisit } from '$lib/server/visits';
 import { supabaseAdmin as admin } from '$lib/server/supabase-admin';
 import { todayISO, weekOf, monthRange, dayOfWeek } from '$lib/utils/dates';
+import { dayOffReason, worksOnDay } from '$lib/utils/availability';
+import type { CoverageDay } from '$lib/types/visits';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	const dateParam = url.searchParams.get('date');
@@ -103,18 +105,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 
 	// Weekly coverage (admin only)
 
-	let weeklyCoverage: {
-		date: string;
-		dow: number;
-		techGroups: {
-			techId: string;
-			techName: string | null;
-			worksThisDay: boolean;
-			visits: number;
-			suburbs: string[];
-		}[];
-		unassigned: number;
-	}[] = [];
+	let weeklyCoverage: CoverageDay[] = [];
 	if (isAdmin) {
 		const { data: weekVisitsAll } = await admin
 			.from('visits')
@@ -145,8 +136,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			const dayVisits = (weekVisitsAll ?? []).filter((v) => v.scheduled_date === date);
 
 			const techGroups = (allTechs ?? []).map((tech) => {
-				// working_days usa 1=Mon...7=Sun, dayOfWeek usa 0=Mon...6=Sun
-				const worksThisDay = (tech.working_days ?? [1, 2, 3, 4, 5]).includes(dow + 1);
+				const worksThisDay = worksOnDay(tech.working_days, dow);
 				const visits = dayVisits.filter((v) => v.technician_id === tech.id);
 				const suburbs = [
 					...new Set(visits.map((v) => v.properties?.suburb).filter((s): s is string => !!s))
@@ -155,6 +145,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 					techId: tech.id,
 					techName: tech.name,
 					worksThisDay,
+					conflictReason: visits.length > 0 ? dayOffReason(tech, dow) : null,
 					visits: visits.length,
 					suburbs
 				};
@@ -212,10 +203,23 @@ export const actions: Actions = {
 		if (!(await belongsToOrg('users', newTechId, locals.user!.org_id)))
 			return fail(400, { error: 'Invalid technician' });
 
+		// A skipped visit (e.g. from the backlog) that gets a new date is pending again.
+		const { data: current } = await admin
+			.from('visits')
+			.select('status')
+			.eq('id', visitId)
+			.eq('org_id', locals.user!.org_id)
+			.maybeSingle();
+		if (!current) return fail(404, { error: 'Visit not found' });
+
 		const updated = await updateVisit(
 			locals.user!,
 			visitId,
-			{ scheduledDate: newDate, technicianId: newTechId },
+			{
+				scheduledDate: newDate,
+				technicianId: newTechId,
+				...(current.status === 'skipped' && { status: 'pending' as const })
+			},
 			(before) => `Rescheduled${before.technician_id !== newTechId ? ' + technician changed' : ''}`
 		);
 		if (!updated) return fail(404, { error: 'Visit not found' });
