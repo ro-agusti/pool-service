@@ -5,6 +5,8 @@
 	import StatusBadge from '$lib/components/StatusBadge.svelte';
 	import { formatDayLabel } from '$lib/utils/format';
 	import WeekStrip from '$lib/components/WeekStrip.svelte';
+	import TechLegend from '$lib/components/TechLegend.svelte';
+	import { UNASSIGNED_COLOR, techColorMap } from '$lib/constants';
 	import { circleIcon, escapeHtml, latLng, loadGoogleMaps } from '$lib/google-maps';
 
 	let { data }: { data: PageData } = $props();
@@ -13,21 +15,7 @@
 	let map: google.maps.Map | null = null;
 	let mapEl: HTMLDivElement;
 
-	// Assign a color to each technician
-	const techColors = [
-		'#0EA5E9', // sky-500
-		'#8B5CF6', // violet-500
-		'#F59E0B', // amber-500
-		'#22C55E', // green-500
-		'#EF4444', // red-500
-		'#EC4899', // pink-500
-		'#14B8A6', // teal-500
-		'#F97316' // orange-500
-	];
-
-	let techColorMap = $derived(
-		Object.fromEntries(technicians.map((t, i) => [t.id, techColors[i % techColors.length]]))
-	);
+	let techColors = $derived(techColorMap(technicians));
 
 	function changeWeek(offset: number) {
 		const newDate = addDays(selectedDate, offset * 7);
@@ -58,7 +46,7 @@
 		visits.forEach((v) => {
 			const pos = latLng(v.properties);
 			if (!pos) return;
-			const color = techColorMap[v.technician_id] ?? '#94A3B8';
+			const color = techColors[v.technician_id] ?? UNASSIGNED_COLOR;
 
 			const marker = new google.maps.Marker({
 				position: pos,
@@ -112,22 +100,7 @@
 		class="mb-4"
 	/>
 
-	<!-- Legend -->
-	{#if technicians.length > 0}
-		<div class="bg-card border border-border rounded-xl p-3 mb-4">
-			<div class="flex flex-wrap gap-3">
-				{#each technicians as tech, i (tech.id)}
-					<div class="flex items-center gap-1.5">
-						<span
-							class="w-3 h-3 rounded-full flex-shrink-0"
-							style="background-color: {techColors[i % techColors.length]}"
-						></span>
-						<span class="text-xs text-text">{tech.name}</span>
-					</div>
-				{/each}
-			</div>
-		</div>
-	{/if}
+	<TechLegend {technicians} />
 
 	<!-- Map -->
 	<div bind:this={mapEl} class="w-full h-80 rounded-xl border border-border mb-4 bg-surface"></div>
@@ -138,14 +111,14 @@
 			No visits scheduled for this day
 		</div>
 	{:else}
-		{#each technicians as tech, ti (tech.id)}
+		{#each technicians as tech (tech.id)}
 			{@const techVisits = visits.filter((v) => v.technician_id === tech.id)}
 			{#if techVisits.length > 0}
 				<div class="mb-4">
 					<div class="flex items-center gap-2 mb-2">
 						<span
 							class="w-3 h-3 rounded-full flex-shrink-0"
-							style="background-color: {techColors[ti % techColors.length]}"
+							style="background-color: {techColors[tech.id]}"
 						></span>
 						<p class="text-sm font-medium text-text">{tech.name}</p>
 						<span class="text-xs text-muted"
@@ -162,7 +135,7 @@
 							>
 								<div
 									class="w-2 h-2 rounded-full flex-shrink-0"
-									style="background-color: {techColors[ti % techColors.length]}"
+									style="background-color: {techColors[tech.id]}"
 								></div>
 								<div class="flex-1 min-w-0">
 									<p class="text-sm font-medium text-text truncate">

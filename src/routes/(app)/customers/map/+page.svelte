@@ -1,218 +1,94 @@
-<!-- src/routes/(app)/customers/map/+page.svelte -->
 <script lang="ts">
-	import { enhance } from '$app/forms';
 	import { onMount } from 'svelte';
 	import type { PageData } from './$types';
-	import { WEEKDAYS_SHORT } from '$lib/constants';
-	import { kmBetween } from '$lib/utils/geo';
-	import { formatWorkingDays, worksOnDay } from '$lib/utils/availability';
-	import { toggled } from '$lib/utils/sets';
+	import { UNASSIGNED_COLOR, techColorMap } from '$lib/constants';
 	import { circleIcon, latLng, loadGoogleMaps } from '$lib/google-maps';
+	import { computeAssignments, isChange, type Assignment } from '$lib/utils/auto-assign';
+	import Icon from '$lib/components/Icon.svelte';
+	import Spinner from '$lib/components/Spinner.svelte';
+	import TechLegend from '$lib/components/TechLegend.svelte';
+	import AutoAssignPreview from '$lib/components/customers/AutoAssignPreview.svelte';
+	import ReassignPanel from '$lib/components/customers/ReassignPanel.svelte';
 
 	let { data }: { data: PageData } = $props();
 	let { properties, technicians } = $derived(data);
 
-	let map: google.maps.Map | null = null;
+	type MapProperty = PageData['properties'][number];
+
 	let mapEl: HTMLDivElement;
+	let map = $state.raw<google.maps.Map | null>(null);
 	let markers: google.maps.Marker[] = [];
 
-	type MapProperty = PageData['properties'][number];
-	interface Assignment {
-		planId: string;
-		propertyId: string;
-		technicianId: string;
-		currentTechId: string | null;
-		distKm: number;
-		reason: string;
-	}
-
 	let selectedProperty = $state<MapProperty | null>(null);
-	let reassigning = $state(false);
-	let selectedTechId = $state<string>('');
 
-	// Auto-assign state
+	// Auto-assign preview
 	let computing = $state(false);
-	let assignments = $state<Assignment[]>([]);
+	let assignments = $state<Assignment[] | null>(null);
 	let selectedAssignments = $state<Set<string>>(new Set());
-	let applying = $state(false);
-	let showingPreview = $state(false);
 
-	const techColors = [
-		'#0EA5E9',
-		'#8B5CF6',
-		'#F59E0B',
-		'#22C55E',
-		'#EF4444',
-		'#EC4899',
-		'#14B8A6',
-		'#F97316'
-	];
+	let colors = $derived(techColorMap(technicians));
 
-	const dayLabels = WEEKDAYS_SHORT;
-
-	let techColorMap = $derived(
-		Object.fromEntries(technicians.map((t, i) => [t.id, techColors[i % techColors.length]]))
-	);
-
-	function getMarkerColor(p: MapProperty): string {
-		if (showingPreview) {
-			const a = assignments.find((r) => r.propertyId === p.id);
-			if (a && selectedAssignments.has(p.id)) return techColorMap[a.technicianId] ?? '#94A3B8';
-		}
-		return p.technician_id ? (techColorMap[p.technician_id] ?? '#94A3B8') : '#94A3B8';
+	/** Technician colour, or the previewed one while the suggestion is selected. */
+	function markerColor(p: MapProperty): string {
+		const suggested = assignments?.find((a) => a.propertyId === p.id);
+		const techId =
+			suggested && selectedAssignments.has(p.id) ? suggested.technicianId : p.technician_id;
+		return (techId && colors[techId]) || UNASSIGNED_COLOR;
 	}
 
 	onMount(() => {
-		loadGoogleMaps().then(initMap);
+		loadGoogleMaps().then(() => {
+			map = new google.maps.Map(mapEl, {
+				zoom: 11,
+				center: { lat: -26.65, lng: 153.09 },
+				mapTypeControl: false,
+				streetViewControl: false,
+				fullscreenControl: false,
+				styles: [
+					{ featureType: 'poi', stylers: [{ visibility: 'off' }] },
+					{ featureType: 'transit', stylers: [{ visibility: 'off' }] }
+				]
+			});
+		});
 	});
 
-	function initMap() {
-		if (!mapEl) return;
-		map = new google.maps.Map(mapEl, {
-			zoom: 11,
-			center: { lat: -26.65, lng: 153.09 },
-			mapTypeControl: false,
-			streetViewControl: false,
-			fullscreenControl: false,
-			styles: [
-				{ featureType: 'poi', stylers: [{ visibility: 'off' }] },
-				{ featureType: 'transit', stylers: [{ visibility: 'off' }] }
-			]
-		});
-		updateMarkers();
-	}
-
-	function updateMarkers() {
+	// Redraw when the map loads, the data changes or the preview selection changes.
+	$effect(() => {
 		if (!map) return;
 		markers.forEach((m) => m.setMap(null));
 		markers = [];
 		const bounds = new google.maps.LatLngBounds();
-		properties.forEach((p) => {
+		for (const p of properties) {
 			const pos = latLng(p);
-			if (!pos) return;
-			const color = getMarkerColor(p);
+			if (!pos) continue;
 			const marker = new google.maps.Marker({
 				position: pos,
 				map,
-				icon: circleIcon(color),
-				title: p.customers?.name
+				icon: circleIcon(markerColor(p)),
+				title: p.customers?.name ?? undefined
 			});
-			marker.addListener('click', () => {
-				selectedProperty = p;
-				selectedTechId = p.technician_id ?? '';
-			});
+			marker.addListener('click', () => (selectedProperty = p));
 			bounds.extend(pos);
 			markers.push(marker);
-		});
+		}
 		if (properties.length > 0) map.fitBounds(bounds);
-	}
-
-	$effect(() => {
-		// updateMarkers → getMarkerColor reads showingPreview / assignments / selectedAssignments
-		if (map) updateMarkers();
 	});
 
-	// Run auto-assign algorithm server-side
 	function computeAutoAssign() {
 		computing = true;
-		assignments = [];
-		showingPreview = false;
-
 		try {
-			const activeTechs = technicians.flatMap((t) =>
-				t.lat && t.lng ? [{ ...t, lat: t.lat, lng: t.lng }] : []
-			);
-			if (activeTechs.length === 0) return;
-
-			const activeIds = new Set(activeTechs.map((t) => t.id));
-			const propertiesWithPlan = properties.flatMap((p) =>
-				p.active_plan && p.lat && p.lng
-					? [{ ...p, active_plan: p.active_plan, lat: p.lat, lng: p.lng }]
-					: []
-			);
-			const loadMap: Record<string, number> = Object.fromEntries(activeTechs.map((t) => [t.id, 0]));
-
-			// Hardest to assign first (fewest eligible techs)
-			const sorted = [...propertiesWithPlan].sort((a, b) => {
-				const eligA = activeTechs.filter((t) =>
-					worksOnDay(t.working_days, a.active_plan.preferred_day_of_week)
-				).length;
-				const eligB = activeTechs.filter((t) =>
-					worksOnDay(t.working_days, b.active_plan.preferred_day_of_week)
-				).length;
-				return eligA - eligB;
-			});
-
-			const result: Assignment[] = [];
-
-			for (const prop of sorted) {
-				const dow = prop.active_plan.preferred_day_of_week;
-				const currentTechId = prop.active_plan.technician_id ?? null;
-
-				const eligible = activeTechs.filter((t) => worksOnDay(t.working_days, dow));
-				if (eligible.length === 0) continue;
-
-				const ranked = eligible
-					.map((t) => ({
-						...t,
-						dist: kmBetween(prop.lat, prop.lng, t.lat, t.lng),
-						load: loadMap[t.id] ?? 0
-					}))
-					.sort((a, b) => {
-						if (a.load !== b.load) return a.load - b.load;
-						return a.dist - b.dist;
-					});
-
-				const best = ranked[0];
-				loadMap[best.id] = (loadMap[best.id] ?? 0) + 1;
-
-				result.push({
-					planId: prop.active_plan.id,
-					propertyId: prop.id,
-					technicianId: best.id,
-					currentTechId: activeIds.has(currentTechId) ? currentTechId : null,
-					distKm: Math.round(best.dist),
-					reason: `${Math.round(best.dist)} km from ${best.name}'s home`
-				});
-			}
-
+			const result = computeAssignments(properties, technicians);
 			assignments = result;
-			selectedAssignments = new Set(
-				assignments
-					.filter((a) => a.technicianId !== a.currentTechId || a.currentTechId === null)
-					.map((a) => a.propertyId)
-			);
-			showingPreview = true;
+			selectedAssignments = new Set(result.filter(isChange).map((a) => a.propertyId));
 		} finally {
 			computing = false;
 		}
 	}
 
-	function getTechName(id: string | null) {
-		return technicians.find((t) => t.id === id)?.name ?? '—';
-	}
-
 	function discardAssignments() {
-		assignments = [];
+		assignments = null;
 		selectedAssignments = new Set();
-		showingPreview = false;
 	}
-
-	function toggleAssignment(propertyId: string) {
-		selectedAssignments = toggled(selectedAssignments, propertyId);
-	}
-
-	// Summary: load per tech in the preview
-	let previewLoad = $derived(() => {
-		const counts: Record<string, number> = {};
-		for (const p of properties) {
-			if (!p.active_plan) continue;
-			const a = assignments.find((r) => r.propertyId === p.id);
-			const techId = a && selectedAssignments.has(p.id) ? a.technicianId : p.technician_id;
-			if (techId) counts[techId] = (counts[techId] ?? 0) + 1;
-		}
-		return counts;
-	});
 </script>
 
 <div>
@@ -227,311 +103,53 @@
 			<button
 				onclick={computeAutoAssign}
 				disabled={computing || technicians.length < 2}
-				class="flex items-center gap-1.5 px-3 py-2 bg-slate-900 text-white text-sm font-medium rounded-xl
-               hover:bg-slate-800 transition-colors disabled:opacity-50"
+				class="flex items-center gap-1.5 px-3 py-2 bg-slate-900 text-white text-sm font-medium rounded-xl hover:bg-slate-800 transition-colors disabled:opacity-50"
 			>
 				{#if computing}
-					<svg
-						class="animate-spin"
-						xmlns="http://www.w3.org/2000/svg"
-						width="14"
-						height="14"
-						fill="none"
-						viewBox="0 0 24 24"
-					>
-						<circle
-							class="opacity-25"
-							cx="12"
-							cy="12"
-							r="10"
-							stroke="currentColor"
-							stroke-width="4"
-						/>
-						<path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
-					</svg>
+					<Spinner size={14} />
 					Computing…
 				{:else}
-					<svg
-						xmlns="http://www.w3.org/2000/svg"
-						width="14"
-						height="14"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="2"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-						viewBox="0 0 24 24"><polygon points="3 11 22 2 13 21 11 13 3 11" /></svg
-					>
+					<Icon name="navigation" size={14} />
 					Auto-assign zones
 				{/if}
 			</button>
 		</div>
 	</div>
 
-	<!-- Legend -->
-	{#if technicians.length > 0}
-		<div class="bg-card border border-border rounded-xl p-3 mb-4">
-			<div class="flex flex-wrap gap-3">
-				{#each technicians as tech, i (tech.id)}
-					<div class="flex items-center gap-1.5">
-						<span
-							class="w-3 h-3 rounded-full flex-shrink-0"
-							style="background-color: {techColors[i % techColors.length]}"
-						></span>
-						<span class="text-xs text-text">{tech.name}</span>
-						{#if tech.working_days}
-							<span class="text-xs text-muted">
-								({formatWorkingDays(tech.working_days)})
-							</span>
-						{/if}
-					</div>
-				{/each}
-				<div class="flex items-center gap-1.5">
-					<span class="w-3 h-3 rounded-full flex-shrink-0 bg-slate-400"></span>
-					<span class="text-xs text-muted">Unassigned</span>
-				</div>
-			</div>
-		</div>
-	{/if}
+	<TechLegend {technicians} showDays showUnassigned />
 
-	<!-- Map -->
 	<div
 		bind:this={mapEl}
 		class="w-full h-[340px] rounded-xl border border-border mb-4 bg-surface"
 	></div>
 
-	<!-- Auto-assign preview panel -->
-	{#if showingPreview}
-		{@const changes = assignments.filter(
-			(a) => a.technicianId !== a.currentTechId || a.currentTechId === null
-		)}
-		<div class="bg-slate-900 text-white rounded-xl p-4 mb-4">
-			<div class="flex items-center justify-between mb-3">
-				<div>
-					<p class="text-sm font-semibold">Auto-assign preview</p>
-					<p class="text-xs text-slate-400 mt-0.5">
-						{changes.length} change{changes.length !== 1 ? 's' : ''} suggested · map shows preview colors
-					</p>
-				</div>
-				<button
-					onclick={discardAssignments}
-					class="text-slate-400 hover:text-white transition-colors"
-				>
-					<svg
-						xmlns="http://www.w3.org/2000/svg"
-						width="16"
-						height="16"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="2"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-						viewBox="0 0 24 24"
-						><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg
-					>
-				</button>
-			</div>
-
-			{#if changes.length === 0}
-				<p class="text-sm text-slate-400 mb-3">
-					Current assignment is already optimal given distances and working days.
-				</p>
-			{:else}
-				<!-- Load summary per tech -->
-				<div class="flex gap-3 mb-3 flex-wrap">
-					{#each technicians as tech, i (tech.id)}
-						{@const count = previewLoad()[tech.id] ?? 0}
-						<div class="flex items-center gap-1.5">
-							<span
-								class="w-2.5 h-2.5 rounded-full"
-								style="background-color: {techColors[i % techColors.length]}"
-							></span>
-							<span class="text-xs text-slate-300"
-								>{tech.name}: <strong class="text-white">{count}</strong></span
-							>
-						</div>
-					{/each}
-				</div>
-
-				<!-- Changes list -->
-				<div class="space-y-2 mb-4 max-h-56 overflow-y-auto">
-					{#each changes as a (a.propertyId)}
-						{@const prop = properties.find((p) => p.id === a.propertyId)}
-						<label class="flex items-start gap-3 cursor-pointer">
-							<input
-								type="checkbox"
-								checked={selectedAssignments.has(a.propertyId)}
-								onchange={() => toggleAssignment(a.propertyId)}
-								class="mt-0.5 flex-shrink-0 accent-sky-400"
-							/>
-							<div class="flex-1 min-w-0">
-								<div class="flex items-center gap-2 flex-wrap">
-									<p class="text-sm text-white truncate">{prop?.customers?.name ?? '—'}</p>
-									<div class="flex items-center gap-1 text-xs">
-										<span
-											class="w-2 h-2 rounded-full"
-											style="background-color: {(a.currentTechId &&
-												techColorMap[a.currentTechId]) ||
-												'#94A3B8'}"
-										></span>
-										<span class="text-slate-400">{getTechName(a.currentTechId)}</span>
-										<span class="text-slate-500 mx-0.5">→</span>
-										<span
-											class="w-2 h-2 rounded-full"
-											style="background-color: {techColorMap[a.technicianId]}"
-										></span>
-										<span class="text-white font-medium">{getTechName(a.technicianId)}</span>
-									</div>
-								</div>
-								<p class="text-xs text-slate-400 mt-0.5">{a.reason}</p>
-							</div>
-						</label>
-					{/each}
-				</div>
-
-				<div class="flex items-center gap-3">
-					<button
-						onclick={() => (selectedAssignments = new Set(changes.map((a) => a.propertyId)))}
-						class="text-xs text-slate-400 hover:text-white transition-colors">Select all</button
-					>
-					<span class="text-slate-600">·</span>
-					<button
-						onclick={() => (selectedAssignments = new Set())}
-						class="text-xs text-slate-400 hover:text-white transition-colors">None</button
-					>
-					<div class="flex-1"></div>
-
-					{#if selectedAssignments.size > 0}
-						<form
-							method="POST"
-							action="?/applyAutoAssign"
-							use:enhance={() => {
-								applying = true;
-								return async ({ update }) => {
-									await update();
-									applying = false;
-									discardAssignments();
-									window.location.reload();
-								};
-							}}
-						>
-							<input
-								type="hidden"
-								name="assignments"
-								value={JSON.stringify(
-									assignments.filter((a) => selectedAssignments.has(a.propertyId))
-								)}
-							/>
-							<button
-								type="submit"
-								disabled={applying}
-								class="px-4 py-2 bg-primary text-white text-sm font-medium rounded-lg hover:bg-primary-dark transition-colors disabled:opacity-50"
-							>
-								{applying
-									? 'Applying…'
-									: `Apply ${selectedAssignments.size} change${selectedAssignments.size !== 1 ? 's' : ''}`}
-							</button>
-						</form>
-					{/if}
-				</div>
-			{/if}
-		</div>
+	{#if assignments}
+		<AutoAssignPreview
+			{assignments}
+			bind:selected={selectedAssignments}
+			{properties}
+			{technicians}
+			{colors}
+			ondiscard={discardAssignments}
+			onapplied={() => {
+				discardAssignments();
+				window.location.reload();
+			}}
+		/>
 	{/if}
 
-	<!-- Property detail panel -->
 	{#if selectedProperty}
-		<div class="bg-card border border-border rounded-xl p-4 mb-4">
-			<div class="flex items-start justify-between mb-3">
-				<div>
-					<p class="text-sm font-semibold text-text">{selectedProperty.customers?.name}</p>
-					<p class="text-xs text-muted">
-						{selectedProperty.address}{#if selectedProperty.suburb}, {selectedProperty.suburb}{/if}
-					</p>
-				</div>
-				<button
-					onclick={() => (selectedProperty = null)}
-					class="p-1 text-muted hover:text-text transition-colors"
-				>
-					<svg
-						xmlns="http://www.w3.org/2000/svg"
-						width="16"
-						height="16"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="2"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-						viewBox="0 0 24 24"
-						><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg
-					>
-				</button>
-			</div>
-			{#if selectedProperty.active_plan}
-				<div class="mb-3">
-					<p class="text-xs text-muted mb-1">Current technician</p>
-					<div class="flex items-center gap-2">
-						{#if selectedProperty.technician_id}
-							<span
-								class="w-3 h-3 rounded-full flex-shrink-0"
-								style="background-color: {techColorMap[selectedProperty.technician_id] ??
-									'#94A3B8'}"
-							></span>
-						{/if}
-						<p class="text-sm text-text">{selectedProperty.technician_name ?? 'Unassigned'}</p>
-					</div>
-					<p class="text-xs text-muted mt-1 capitalize">
-						{selectedProperty.active_plan.recurrence} · {dayLabels[
-							selectedProperty.active_plan.preferred_day_of_week
-						]}
-					</p>
-				</div>
-				<form
-					method="POST"
-					action="?/reassignTechnician"
-					use:enhance={() => {
-						reassigning = true;
-						return async ({ update }) => {
-							await update();
-							reassigning = false;
-							selectedProperty = null;
-							window.location.reload();
-						};
-					}}
-				>
-					<input type="hidden" name="planId" value={selectedProperty.active_plan.id} />
-					<input type="hidden" name="propertyId" value={selectedProperty.id} />
-					<p class="text-xs text-muted mb-1">Reassign to</p>
-					<div class="flex gap-2">
-						<select
-							name="technicianId"
-							bind:value={selectedTechId}
-							class="flex-1 px-3 py-2 text-sm border border-border rounded-lg bg-white text-text focus:outline-none focus:ring-2 focus:ring-primary"
-						>
-							{#each technicians as tech (tech.id)}
-								<option value={tech.id}>{tech.name}</option>
-							{/each}
-						</select>
-						<button
-							type="submit"
-							disabled={reassigning || !selectedTechId}
-							class="px-4 py-2 bg-primary text-white text-sm font-medium rounded-lg hover:bg-primary-dark transition-colors disabled:opacity-50"
-						>
-							{reassigning ? 'Saving…' : 'Reassign'}
-						</button>
-					</div>
-					<p class="text-xs text-muted mt-2">
-						This will update the service plan and regenerate future visits.
-					</p>
-				</form>
-			{:else}
-				<p class="text-xs text-muted">
-					No active service plan — <a
-						href="/customers/{selectedProperty.customers
-							?.id}/properties/{selectedProperty.id}/plans/new"
-						class="text-primary underline">add one</a
-					>.
-				</p>
-			{/if}
-		</div>
+		{#key selectedProperty.id}
+			<ReassignPanel
+				property={selectedProperty}
+				{technicians}
+				{colors}
+				onclose={() => (selectedProperty = null)}
+				onreassigned={() => {
+					selectedProperty = null;
+					window.location.reload();
+				}}
+			/>
+		{/key}
 	{/if}
 </div>

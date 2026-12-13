@@ -50,3 +50,23 @@ export const VISIT_STATUS_COLORS: Record<VisitStatus, string> = {
 export function visitStatusColor(status: string | null | undefined): string {
 	return VISIT_STATUS_COLORS[status as VisitStatus] ?? VISIT_STATUS_COLORS.pending;
 }
+
+/** Colours given to technicians on maps, in list order (wraps around). */
+export const TECH_COLORS = [
+	'#0EA5E9', // sky-500
+	'#8B5CF6', // violet-500
+	'#F59E0B', // amber-500
+	'#22C55E', // green-500
+	'#EF4444', // red-500
+	'#EC4899', // pink-500
+	'#14B8A6', // teal-500
+	'#F97316' // orange-500
+] as const;
+
+/** Marker colour for properties/visits without a technician. */
+export const UNASSIGNED_COLOR = '#94A3B8';
+
+/** Technician id → colour, by position in `technicians`. */
+export function techColorMap(technicians: readonly { id: string }[]): Record<string, string> {
+	return Object.fromEntries(technicians.map((t, i) => [t.id, TECH_COLORS[i % TECH_COLORS.length]]));
+}
