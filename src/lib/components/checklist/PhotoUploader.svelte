@@ -3,6 +3,7 @@
 	(JSON array of public URLs).
 -->
 <script lang="ts">
+	import Icon from '$lib/components/Icon.svelte';
 	import { createClient } from '@supabase/supabase-js';
 	import { PUBLIC_SUPABASE_URL, PUBLIC_SUPABASE_ANON_KEY } from '$env/static/public';
 
@@ -80,19 +81,7 @@
 					/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" /></svg
 				>
 			{:else}
-				<svg
-					xmlns="http://www.w3.org/2000/svg"
-					width="20"
-					height="20"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="2"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-					viewBox="0 0 24 24"
-					class="text-muted"
-					><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg
-				>
+				<Icon name="plus" size={20} class="text-muted" />
 				<span class="text-xs text-muted mt-1">Add photo</span>
 			{/if}
 			<input

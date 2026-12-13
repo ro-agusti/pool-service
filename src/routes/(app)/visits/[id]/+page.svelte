@@ -1,9 +1,10 @@
 <script lang="ts">
+	import Icon from '$lib/components/Icon.svelte';
 	import { enhance } from '$app/forms';
 	import { onMount } from 'svelte';
 	import type { PageData } from './$types';
 	import StatusBadge from '$lib/components/StatusBadge.svelte';
-	import { formatTime, formatRecurrence } from '$lib/utils/format';
+	import { formatDate, formatTime, formatRecurrence } from '$lib/utils/format';
 	import { WATER_PARAMS, trendAlerts, waterStatus } from '$lib/water';
 	import TrendAlerts from '$lib/components/checklist/TrendAlerts.svelte';
 
@@ -27,21 +28,6 @@
 		if (saved === 'route') fromRoute = true;
 		else if (saved?.startsWith('customer:')) fromCustomerResolved = saved.replace('customer:', '');
 	});
-
-	function formatDate(dateStr: string): string {
-		return new Date(dateStr + 'T00:00:00').toLocaleDateString('en-AU', {
-			weekday: 'short',
-			day: 'numeric',
-			month: 'short'
-		});
-	}
-
-	function formatDateShort(dateStr: string): string {
-		return new Date(dateStr + 'T00:00:00').toLocaleDateString('en-AU', {
-			day: 'numeric',
-			month: 'short'
-		});
-	}
 
 	let equipment = $derived(
 		visit.service_plans?.pool_equipment ?? { pump: null, filter: null, chlorinator: null }
@@ -145,7 +131,7 @@
 											? 'text-primary'
 											: 'text-muted'} whitespace-nowrap"
 									>
-										{tp.isCurrent ? 'Today' : formatDateShort(tp.date)}
+										{tp.isCurrent ? 'Today' : formatDate(tp.date)}
 									</th>
 								{/each}
 							</tr>
@@ -248,20 +234,7 @@
 				href="/visits/{visit.id}/checklist{fromRoute ? '?from=route' : ''}"
 				class="inline-flex items-center gap-1.5 text-xs text-muted border border-border rounded-lg px-3 py-1.5 hover:bg-surface transition-colors mb-4"
 			>
-				<svg
-					xmlns="http://www.w3.org/2000/svg"
-					width="11"
-					height="11"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="2"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-					viewBox="0 0 24 24"
-					><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" /><path
-						d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"
-					/></svg
-				>
+				<Icon name="edit" size={11} />
 				Edit checklist
 			</a>
 		{/if}
@@ -276,21 +249,11 @@
 				<div>
 					<p class="text-xs text-blue-500">Last visit</p>
 					<p class="text-sm font-medium text-blue-700">
-						{formatDate(lastVisit.scheduled_date)}
+						{formatDate(lastVisit.scheduled_date, 'weekday')}
 						{#if lastVisit.scheduled_time}· {formatTime(lastVisit.scheduled_time)}{/if}
 					</p>
 				</div>
-				<svg
-					xmlns="http://www.w3.org/2000/svg"
-					width="16"
-					height="16"
-					fill="none"
-					stroke="#3b82f6"
-					stroke-width="2"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-					viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6" /></svg
-				>
+				<Icon name="chevron-right" stroke="#3b82f6" />
 			</a>
 		{:else}
 			<div class="bg-slate-50 border border-border rounded-xl px-4 py-3 mb-4">
@@ -341,20 +304,7 @@
 					href="mailto:{visit.properties.customers.email}"
 					class="px-4 py-3 flex items-center gap-3 hover:bg-surface transition-colors"
 				>
-					<svg
-						xmlns="http://www.w3.org/2000/svg"
-						width="16"
-						height="16"
-						fill="none"
-						stroke="#64748b"
-						stroke-width="2"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-						viewBox="0 0 24 24"
-						><path
-							d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"
-						/><polyline points="22,6 12,13 2,6" /></svg
-					>
+					<Icon name="mail" stroke="#64748b" />
 					<span class="text-sm text-text">{visit.properties.customers.email}</span>
 				</a>
 			{/if}
@@ -370,37 +320,14 @@
 			>
 				<div class="flex items-center gap-3">
 					<div class="w-8 h-8 rounded-full bg-amber-50 flex items-center justify-center">
-						<svg
-							xmlns="http://www.w3.org/2000/svg"
-							width="16"
-							height="16"
-							fill="none"
-							stroke="#f59e0b"
-							stroke-width="2"
-							stroke-linecap="round"
-							stroke-linejoin="round"
-							viewBox="0 0 24 24"
-							><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline
-								points="14 2 14 8 20 8"
-							/><line x1="16" y1="13" x2="8" y2="13" /><line x1="16" y1="17" x2="8" y2="17" /></svg
-						>
+						<Icon name="file-text" stroke="#f59e0b" />
 					</div>
 					<div>
 						<span class="text-sm font-medium text-text">View invoice</span>
 						<p class="text-xs text-muted capitalize">{existingInvoice.status}</p>
 					</div>
 				</div>
-				<svg
-					xmlns="http://www.w3.org/2000/svg"
-					width="16"
-					height="16"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="2"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-					viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6" /></svg
-				>
+				<Icon name="chevron-right" />
 			</a>
 		{:else if visit.status === 'completed' && hasChecklist}
 			<a
@@ -409,54 +336,18 @@
 			>
 				<div class="flex items-center gap-3">
 					<div class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center">
-						<svg
-							xmlns="http://www.w3.org/2000/svg"
-							width="16"
-							height="16"
-							fill="none"
-							stroke="#64748b"
-							stroke-width="2"
-							stroke-linecap="round"
-							stroke-linejoin="round"
-							viewBox="0 0 24 24"
-							><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline
-								points="14 2 14 8 20 8"
-							/><line x1="16" y1="13" x2="8" y2="13" /><line x1="16" y1="17" x2="8" y2="17" /></svg
-						>
+						<Icon name="file-text" stroke="#64748b" />
 					</div>
 					<span class="text-sm font-medium text-text">Create invoice</span>
 				</div>
-				<svg
-					xmlns="http://www.w3.org/2000/svg"
-					width="16"
-					height="16"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="2"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-					viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6" /></svg
-				>
+				<Icon name="chevron-right" />
 			</a>
 		{:else}
 			<div
 				class="flex items-center gap-3 bg-card border border-border rounded-xl px-4 py-3 opacity-50"
 			>
 				<div class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center">
-					<svg
-						xmlns="http://www.w3.org/2000/svg"
-						width="16"
-						height="16"
-						fill="none"
-						stroke="#64748b"
-						stroke-width="2"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-						viewBox="0 0 24 24"
-						><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline
-							points="14 2 14 8 20 8"
-						/><line x1="16" y1="13" x2="8" y2="13" /><line x1="16" y1="17" x2="8" y2="17" /></svg
-					>
+					<Icon name="file-text" stroke="#64748b" />
 				</div>
 				<div>
 					<span class="text-sm font-medium text-text">Create invoice</span>
@@ -507,17 +398,7 @@
 					{/if}
 				</div>
 			</div>
-			<svg
-				xmlns="http://www.w3.org/2000/svg"
-				width="16"
-				height="16"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="2"
-				stroke-linecap="round"
-				stroke-linejoin="round"
-				viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6" /></svg
-			>
+			<Icon name="chevron-right" />
 		</a>
 
 		{#if showSkip}
@@ -576,17 +457,7 @@
 				href="/route"
 				class="flex items-center justify-center gap-2 w-full py-3 border border-border rounded-xl text-sm font-medium text-text hover:bg-surface transition-colors"
 			>
-				<svg
-					xmlns="http://www.w3.org/2000/svg"
-					width="16"
-					height="16"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="2"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-					viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6" /></svg
-				>
+				<Icon name="chevron-left" />
 				Back to route
 			</a>
 		{/if}
@@ -598,17 +469,7 @@
 			href="/route"
 			class="flex items-center justify-center gap-2 w-full py-3 border border-border rounded-xl text-sm font-medium text-text hover:bg-surface transition-colors mt-2"
 		>
-			<svg
-				xmlns="http://www.w3.org/2000/svg"
-				width="16"
-				height="16"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="2"
-				stroke-linecap="round"
-				stroke-linejoin="round"
-				viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6" /></svg
-			>
+			<Icon name="chevron-left" />
 			Back to route
 		</a>
 	{/if}

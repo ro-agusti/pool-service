@@ -2,6 +2,7 @@
 <script lang="ts">
 	import { WATER_PARAMS, trendAlerts, waterStatus, type WaterReadings } from '$lib/water';
 	import TrendAlerts from './TrendAlerts.svelte';
+	import { formatDate } from '$lib/utils/format';
 
 	interface Props {
 		/** Oldest → newest. */
@@ -11,13 +12,6 @@
 	let { points }: Props = $props();
 
 	const alerts = $derived(trendAlerts(points.map((p) => p.readings)));
-
-	function formatDateShort(dateStr: string): string {
-		return new Date(dateStr + 'T00:00:00').toLocaleDateString('en-AU', {
-			day: 'numeric',
-			month: 'short'
-		});
-	}
 
 	const valueColor = { ok: 'text-green-600', high: 'text-red-500', low: 'text-amber-500' };
 </script>
@@ -39,7 +33,7 @@
 							<th class="text-left py-2 text-xs font-medium text-muted pr-4"></th>
 							{#each points as p, idx (idx)}
 								<th class="text-right py-2 px-2 text-xs font-medium text-muted whitespace-nowrap">
-									{formatDateShort(p.date)}
+									{formatDate(p.date)}
 								</th>
 							{/each}
 						</tr>

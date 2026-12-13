@@ -1,19 +1,10 @@
 <script lang="ts">
 	import type { PageData } from './$types';
-	import { formatTime } from '$lib/utils/format';
+	import { formatDate, formatTime } from '$lib/utils/format';
 	import { WATER_PARAMS, WATER_STATUS_STYLE, waterStatus } from '$lib/water';
 
 	let { data }: { data: PageData } = $props();
 	let { visit, checklist, productMap } = $derived(data);
-
-	function formatDate(dateStr: string): string {
-		return new Date(dateStr + 'T00:00:00').toLocaleDateString('en-AU', {
-			weekday: 'long',
-			day: 'numeric',
-			month: 'long',
-			year: 'numeric'
-		});
-	}
 </script>
 
 <div>
@@ -25,7 +16,7 @@
 		>
 		<h1 class="text-xl font-semibold text-text mt-2">Last visit checklist</h1>
 		<p class="text-sm text-muted">
-			{formatDate(visit.scheduled_date)}{#if visit.scheduled_time}
+			{formatDate(visit.scheduled_date, 'full')}{#if visit.scheduled_time}
 				· {formatTime(visit.scheduled_time)}{/if}
 		</p>
 	</div>

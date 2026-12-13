@@ -51,11 +51,13 @@ npx vite build
 | Generate recurring visits for a plan                                    | `generatePlanVisits` from `$lib/server/visits`                                                                                    |
 | Xero access token                                                       | `getXeroToken` from `$lib/server/xero`                                                                                            |
 | "Today", add days, week, month                                          | `$lib/utils/dates` (`todayISO`, `addDays`, `dayOfWeek`, `weekOf`, `monthRange`)                                                   |
-| Time / recurrence / capitalize                                          | `$lib/utils/format` (`formatTime`, `formatRecurrence`, `capitalize`)                                                              |
+| Time / recurrence / capitalize / display dates                          | `$lib/utils/format` (`formatTime`, `formatRecurrence`, `capitalize`, `formatDate`, `formatDayLabel`)                              |
 | Distance between coordinates                                            | `kmBetween` from `$lib/utils/geo`                                                                                                 |
 | Toggle a value in a Set held in `$state`                                | `toggled` from `$lib/utils/sets`                                                                                                  |
 | Weekdays, recurrences, AU states, pool types, time slots, status styles | `$lib/constants`                                                                                                                  |
 | Google Maps / Places                                                    | `loadGoogleMaps()`, `circleIcon()`, `latLng()`, `escapeHtml()` from `$lib/google-maps`. Never inject the Maps `<script>` yourself |
+| Water-test ranges, status, dosing, trend alerts                         | `$lib/water` (`WATER_PARAMS`, `waterStatus`, `dosingRecommendation`, `trendAlerts`)                                               |
+| Icons (chevrons, x, plus, check, edit, trash…)                          | `<Icon name="…" />` from `$lib/components/Icon.svelte`. Add new icons there instead of inlining `<svg>`                           |
 | Visit status pill                                                       | `<StatusBadge status={…} />`                                                                                                      |
 | Create/edit forms                                                       | `FormCard` + `CustomerFields` / `PropertyFields` / `PlanFields` in `$lib/components/forms`                                        |
 | Form/button styles                                                      | `.form-label`, `.form-input`, `.btn-primary`, `.btn-secondary` (in `src/app.css`)                                                 |

@@ -3,6 +3,7 @@
 	unit, price). Submits `chemicals_added` (JSON, lines with a positive amount).
 -->
 <script lang="ts">
+	import Icon from '$lib/components/Icon.svelte';
 	import { CHEMICAL_UNITS, chemLinesTotal, toChemicalsAdded, type ChemLine } from '$lib/water';
 
 	let { lines = $bindable() }: { lines: ChemLine[] } = $props();
@@ -37,19 +38,7 @@
 				>
 			{/if}
 		</div>
-		<svg
-			xmlns="http://www.w3.org/2000/svg"
-			width="16"
-			height="16"
-			fill="none"
-			stroke="currentColor"
-			stroke-width="2"
-			stroke-linecap="round"
-			stroke-linejoin="round"
-			viewBox="0 0 24 24"
-			class="transition-transform {open ? 'rotate-180' : ''}"
-			><polyline points="6 9 12 15 18 9" /></svg
-		>
+		<Icon name="chevron-down" class="transition-transform {open ? 'rotate-180' : ''}" />
 	</button>
 	{#if open}
 		<div class="px-4 pb-4 border-t border-border pt-3 space-y-2">
@@ -113,18 +102,7 @@
 								onclick={() => remove(i)}
 								class="p-1 text-muted hover:text-danger transition-colors flex-shrink-0"
 							>
-								<svg
-									xmlns="http://www.w3.org/2000/svg"
-									width="14"
-									height="14"
-									fill="none"
-									stroke="currentColor"
-									stroke-width="2"
-									stroke-linecap="round"
-									stroke-linejoin="round"
-									viewBox="0 0 24 24"
-									><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg
-								>
+								<Icon name="x" size={14} />
 							</button>
 						</div>
 						<div class="flex items-center gap-1 mt-1 pl-0.5">
