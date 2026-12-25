@@ -19,6 +19,9 @@ configuration, not here.
   actions or `+server` endpoints, so a check placed there leaves those open. `(app)` routes and
   `/api/*` require a session; admin-only areas go in `ADMIN_ONLY`; a new dynamic route param needs
   an entry in `PARAM_TABLES` / `tableForParam` in `$lib/server/guards.ts`. _(#1)_
+- **Hiding a control in the UI doesn't restrict it.** An admin-only form action on a page
+  technicians can open goes in `ADMIN_ONLY_ACTIONS`; a server path that changes visits lets a
+  technician act only on visits assigned to them. _(#8)_
 - **Verify org membership before `supabaseAdmin.auth.admin.*`.** Delete, update and ban work on any
   user id in the project. _(#1, deleteTechnician)_
 - **Take `org_id` from `locals.user`,** not from a row that may be null. _(#4)_

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import type { PageData } from './$types';
+	import type { ActionData, PageData } from './$types';
+	import FormError from '$lib/components/FormError.svelte';
 	import { UNASSIGNED_COLOR, techColorMap } from '$lib/constants';
 	import { circleIcon, latLng, createMap, loadGoogleMaps } from '$lib/google-maps';
 	import { computeAssignments, isChange, type Assignment } from '$lib/utils/auto-assign';
@@ -10,7 +11,7 @@
 	import AutoAssignPreview from '$lib/components/customers/AutoAssignPreview.svelte';
 	import ReassignPanel from '$lib/components/customers/ReassignPanel.svelte';
 
-	let { data }: { data: PageData } = $props();
+	let { data, form }: { data: PageData; form: ActionData } = $props();
 	let { properties, technicians } = $derived(data);
 
 	type MapProperty = PageData['properties'][number];
@@ -82,6 +83,8 @@
 </script>
 
 <div>
+	<FormError message={form?.error} />
+
 	<div class="mb-4">
 		<a href="/customers" class="text-sm text-muted hover:text-text transition-colors">← Customers</a
 		>

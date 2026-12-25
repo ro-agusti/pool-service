@@ -1,11 +1,44 @@
+import Anthropic from '@anthropic-ai/sdk';
 import { json } from '@sveltejs/kit';
 import { ANTHROPIC_API_KEY } from '$env/static/private';
 import type { RequestHandler } from './$types';
-import type { AiDayRequest } from '$lib/types/ai';
+import type { AiDayRequest, AiDaySuggestion } from '$lib/types/ai';
+
+const client = new Anthropic({ apiKey: ANTHROPIC_API_KEY });
+
+/** Shown when the request is malformed or Claude gives no usable answer. */
+const FALLBACK: AiDaySuggestion = {
+	suggestion: 'Continue with your next scheduled visit.',
+	reason: '',
+	visitId: null,
+	address: null,
+	lat: null,
+	lng: null
+};
+
+const nullable = (type: string) => ({ type: [type, 'null'] });
+
+/** Structured output: the API guarantees the reply matches AiDaySuggestion. */
+const SUGGESTION_SCHEMA = {
+	type: 'object',
+	properties: {
+		suggestion: { type: 'string', description: 'The specific next action' },
+		reason: { type: 'string', description: 'Brief explanation, 1-2 sentences' },
+		visitId: nullable('string'),
+		address: nullable('string'),
+		lat: nullable('number'),
+		lng: nullable('number')
+	},
+	required: ['suggestion', 'reason', 'visitId', 'address', 'lat', 'lng'],
+	additionalProperties: false
+};
 
 export const POST: RequestHandler = async ({ request }) => {
-	const { currentLat, currentLng, visits, backlog, currentTime }: AiDayRequest =
-		await request.json();
+	const body = (await request.json().catch(() => null)) as AiDayRequest | null;
+	if (!body || !Array.isArray(body.visits) || !Array.isArray(body.backlog)) {
+		return json({ error: 'Invalid request' }, { status: 400 });
+	}
+	const { currentLat, currentLng, visits, backlog, currentTime } = body;
 
 	const visitLines = visits
 		.map(
@@ -38,39 +71,37 @@ ${backlogLines}
 Based on the current situation, suggest the single best next action for the technician.
 Consider: current time, visit statuses, proximity to technician location, and overdue backlog urgency.
 If there are overdue visits nearby, consider suggesting them if it makes sense geographically.
-
-Respond ONLY with a valid JSON object, no markdown, no backticks:
-{"suggestion":"specific action","reason":"brief explanation 1-2 sentences","visitId":"visit id or null","address":"address or null","lat":number or null,"lng":number or null}`;
-
-	const response = await fetch('https://api.anthropic.com/v1/messages', {
-		method: 'POST',
-		headers: {
-			'Content-Type': 'application/json',
-			'x-api-key': ANTHROPIC_API_KEY,
-			'anthropic-version': '2023-06-01'
-		},
-		body: JSON.stringify({
-			model: 'claude-sonnet-4-20250514',
-			max_tokens: 512,
-			messages: [{ role: 'user', content: prompt }]
-		})
-	});
-
-	const data = await response.json();
-	const text = data.content?.[0]?.text ?? '{}';
+Set visitId, address, lat and lng to the visit you suggest, or null if the action isn't a visit.`;
 
 	try {
-		const clean = text.replace(/```json\n?|\n?```/g, '').trim();
-		const result = JSON.parse(clean);
-		return json(result);
-	} catch {
-		return json({
-			suggestion: 'Continue with your next scheduled visit.',
-			reason: '',
-			visitId: null,
-			address: null,
-			lat: null,
-			lng: null
+		const response = await client.beta.messages.create({
+			model: 'claude-sonnet-5-5',
+			max_tokens: 4000,
+			// A quick routing suggestion: low effort keeps it fast and cheap.
+			output_config: {
+				effort: 'low',
+				format: { type: 'json_schema', schema: SUGGESTION_SCHEMA }
+			},
+			// If Claude declines on safety grounds, the API retries on a fallback model.
+			betas: ['server-side-fallback-2026-07-01'],
+			fallbacks: 'default',
+			messages: [{ role: 'user', content: prompt }]
 		});
+
+		if (response.stop_reason !== 'end_turn') {
+			console.error('AI day suggestion stopped early:', response.stop_reason);
+			return json(FALLBACK);
+		}
+		const text = response.content.find((b) => b.type === 'text');
+		return json(text ? (JSON.parse(text.text) as AiDaySuggestion) : FALLBACK);
+	} catch (e) {
+		if (e instanceof Anthropic.RateLimitError) {
+			console.error('AI day suggestion rate limited');
+		} else if (e instanceof Anthropic.APIError) {
+			console.error(`AI day suggestion failed (${e.status}):`, e.message);
+		} else {
+			console.error('AI day suggestion failed:', e);
+		}
+		return json(FALLBACK);
 	}
 };

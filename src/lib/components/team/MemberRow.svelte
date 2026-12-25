@@ -15,6 +15,8 @@
 			email: string | null;
 			role: string;
 			status: MemberStatus;
+			/** Has a current or upcoming away period. */
+			awayPlanned: boolean;
 			away_from: string | null;
 			away_to: string | null;
 		};
@@ -24,12 +26,13 @@
 	let { member, isCurrentUser }: Props = $props();
 
 	const badge = $derived.by(() => {
-		if (member.status === 'away') {
+		if (member.status === 'away' || member.awayPlanned) {
 			const range =
 				member.away_from && member.away_to
 					? ` · ${formatDate(member.away_from)} – ${formatDate(member.away_to)}`
 					: '';
-			return { text: `Away${range}`, cls: 'bg-amber-50 text-amber-600 border-amber-200' };
+			const label = member.status === 'away' ? 'Away' : 'Away soon';
+			return { text: `${label}${range}`, cls: 'bg-amber-50 text-amber-600 border-amber-200' };
 		}
 		if (member.status === 'deactivated')
 			return { text: 'Deactivated', cls: 'bg-red-50 text-red-500 border-red-200' };

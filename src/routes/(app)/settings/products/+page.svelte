@@ -1,9 +1,10 @@
 <script lang="ts">
-	import type { PageData } from './$types';
+	import type { ActionData, PageData } from './$types';
+	import FormError from '$lib/components/FormError.svelte';
 	import NewProductForm from '$lib/components/products/NewProductForm.svelte';
 	import ProductList from '$lib/components/products/ProductList.svelte';
 
-	let { data }: { data: PageData } = $props();
+	let { data, form }: { data: PageData; form: ActionData } = $props();
 	let { products } = $derived(data);
 
 	let showForm = $state(false);
@@ -17,6 +18,8 @@
 </script>
 
 <div>
+	<FormError message={form?.error} />
+
 	<div class="flex items-center justify-between mb-6">
 		<div>
 			<a href="/settings" class="text-sm text-muted hover:text-text transition-colors">← Settings</a

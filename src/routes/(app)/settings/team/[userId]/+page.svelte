@@ -1,5 +1,6 @@
 <script lang="ts">
-	import type { PageData } from './$types';
+	import type { ActionData, PageData } from './$types';
+	import FormError from '$lib/components/FormError.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import AssignedProperties from '$lib/components/team/AssignedProperties.svelte';
 	import AwayBanner from '$lib/components/team/AwayBanner.svelte';
@@ -8,7 +9,7 @@
 	import MemberDetails from '$lib/components/team/MemberDetails.svelte';
 	import MemberEditForm from '$lib/components/team/MemberEditForm.svelte';
 
-	let { data }: { data: PageData } = $props();
+	let { data, form }: { data: PageData; form: ActionData } = $props();
 	let { member, plans, pendingVisits } = $derived(data);
 
 	let editing = $state(false);
@@ -51,7 +52,9 @@
 		</div>
 	</div>
 
-	{#if member.status === 'away' && member.away_from && member.away_to}
+	<FormError message={form?.error} />
+
+	{#if member.awayPlanned && member.away_from && member.away_to}
 		<AwayBanner from={member.away_from} to={member.away_to} />
 	{/if}
 

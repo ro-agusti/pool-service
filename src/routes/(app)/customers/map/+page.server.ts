@@ -76,15 +76,19 @@ export const actions: Actions = {
 			.single();
 		if (!plan) return fail(404, { error: 'Plan not found' });
 
-		await admin.from('service_plans').update({ technician_id: technicianId }).eq('id', planId);
+		const { error: planError } = await admin
+			.from('service_plans')
+			.update({ technician_id: technicianId })
+			.eq('id', planId);
+		if (planError) return fail(500, { error: 'Could not reassign the plan.' });
 
-		const todayStr = todayISO();
-		await admin
+		const { error: visitsError } = await admin
 			.from('visits')
 			.delete()
 			.eq('service_plan_id', planId)
 			.eq('status', 'pending')
-			.gte('scheduled_date', todayStr);
+			.gte('scheduled_date', todayISO());
+		if (visitsError) return fail(500, { error: 'Could not regenerate the visits.' });
 
 		await generatePlanVisits({
 			planId,
@@ -123,16 +127,18 @@ export const actions: Actions = {
 				.single();
 			if (!plan) continue;
 
-			await admin
+			const { error: planError } = await admin
 				.from('service_plans')
 				.update({ technician_id: rec.technicianId })
 				.eq('id', rec.planId);
-			await admin
+			if (planError) return fail(500, { error: 'Could not apply every assignment.' });
+			const { error: visitsError } = await admin
 				.from('visits')
 				.delete()
 				.eq('service_plan_id', rec.planId)
 				.eq('status', 'pending')
 				.gte('scheduled_date', todayStr);
+			if (visitsError) return fail(500, { error: 'Could not apply every assignment.' });
 
 			await generatePlanVisits({
 				planId: rec.planId,

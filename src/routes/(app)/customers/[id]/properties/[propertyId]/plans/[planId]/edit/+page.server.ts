@@ -67,7 +67,9 @@ export const actions: Actions = {
 			return fail(400, { error: 'Invalid technician' });
 		}
 
-		const { error: err } = await admin
+		// The plan must belong to the property in the URL: hooks only check each id against the
+		// org, and the visits below are generated for this property.
+		const { data: plan, error: err } = await admin
 			.from('service_plans')
 			.update({
 				recurrence,
@@ -79,58 +81,62 @@ export const actions: Actions = {
 				technician_id
 			})
 			.eq('id', params.planId)
-			.eq('org_id', orgId);
+			.eq('property_id', params.propertyId)
+			.eq('org_id', orgId)
+			.select('property_id, start_date')
+			.maybeSingle();
 
 		if (err) return fail(400, { error: err.message });
+		if (!plan) error(404, 'Plan not found');
 
-		const todayStr = todayISO();
-
-		await admin
+		const { error: deleteError } = await admin
 			.from('visits')
 			.delete()
 			.eq('service_plan_id', params.planId)
 			.eq('status', 'pending')
-			.gte('scheduled_date', todayStr);
+			.gte('scheduled_date', todayISO());
+		if (deleteError) return fail(500, { error: 'Could not regenerate the visits.' });
 
 		if (active) {
-			const { data: currentPlan } = await admin
-				.from('service_plans')
-				.select('start_date')
-				.eq('id', params.planId)
-				.single();
-
-			if (currentPlan) {
-				await generatePlanVisits({
-					planId: params.planId,
-					propertyId: params.propertyId,
-					orgId,
-					technicianId: technician_id,
-					recurrence,
-					dayOfWeek: preferred_day_of_week,
-					time: preferred_time,
-					startDate: currentPlan.start_date
-				});
-			}
+			await generatePlanVisits({
+				planId: params.planId,
+				propertyId: plan.property_id,
+				orgId,
+				technicianId: technician_id,
+				recurrence,
+				dayOfWeek: preferred_day_of_week,
+				time: preferred_time,
+				startDate: plan.start_date
+			});
 		}
 
 		throw redirect(303, `/customers/${params.id}/properties/${params.propertyId}`);
 	},
 
 	delete: async ({ params, locals }) => {
-		const todayStr = todayISO();
+		const { data: plan } = await admin
+			.from('service_plans')
+			.select('id')
+			.eq('id', params.planId)
+			.eq('property_id', params.propertyId)
+			.eq('org_id', locals.user!.org_id)
+			.maybeSingle();
+		if (!plan) error(404, 'Plan not found');
 
-		await admin
+		const { error: visitsError } = await admin
 			.from('visits')
 			.delete()
 			.eq('service_plan_id', params.planId)
 			.eq('status', 'pending')
-			.gte('scheduled_date', todayStr);
+			.gte('scheduled_date', todayISO());
+		if (visitsError) return fail(500, { error: 'Could not delete the plan.' });
 
-		await admin
+		const { error: planError } = await admin
 			.from('service_plans')
 			.delete()
 			.eq('id', params.planId)
 			.eq('org_id', locals.user!.org_id);
+		if (planError) return fail(500, { error: 'Could not delete the plan.' });
 
 		throw redirect(303, `/customers/${params.id}/properties/${params.propertyId}`);
 	}

@@ -49,15 +49,26 @@ export async function getXeroToken(orgId: string): Promise<XeroAuth | null> {
 		expires_in: number;
 	};
 
-	await supabaseAdmin
-		.from('integrations')
-		.update({
-			access_token: tokens.access_token,
-			refresh_token: tokens.refresh_token,
-			token_expires_at: new Date(Date.now() + tokens.expires_in * 1000).toISOString()
-		})
-		.eq('org_id', orgId)
-		.eq('provider', 'xero');
+	// Xero rotates the refresh token: the old one stops working after a short grace period, so
+	// losing the new one disconnects the integration. Retry the save once before giving up.
+	const save = () =>
+		supabaseAdmin
+			.from('integrations')
+			.update({
+				access_token: tokens.access_token,
+				refresh_token: tokens.refresh_token,
+				token_expires_at: new Date(Date.now() + tokens.expires_in * 1000).toISOString()
+			})
+			.eq('org_id', orgId)
+			.eq('provider', 'xero');
+	const { error: saveError } = (await save()).error ? await save() : { error: null };
+	if (saveError) {
+		console.error(
+			'Could not save refreshed Xero tokens; reconnect may be needed',
+			orgId,
+			saveError
+		);
+	}
 
 	return { token: tokens.access_token, tenantId: data.tenant_id };
 }

@@ -53,12 +53,23 @@ export function dayOffReasonOn(tech: Technician, date: string): string | null {
 
 export type MemberStatus = 'active' | 'away' | 'deactivated';
 
-/** A team member's status on `today`: deactivated, away (until away_to), or active. */
+interface AwayPeriod {
+	away_from: string | null;
+	away_to: string | null;
+}
+
+/** A team member's status on `today`: deactivated, away (within the away period), or active. */
 export function memberStatus(
-	member: { active: boolean | null; away_from: string | null; away_to: string | null },
+	member: AwayPeriod & { active: boolean | null },
 	today: string
 ): MemberStatus {
 	if (member.active === false) return 'deactivated';
-	if (member.away_from && member.away_to && today <= member.away_to) return 'away';
+	if (member.away_from && member.away_to && member.away_from <= today && today <= member.away_to)
+		return 'away';
 	return 'active';
+}
+
+/** Whether the member has an away period that hasn't ended yet (current or upcoming). */
+export function hasAwayPeriod(member: AwayPeriod, today: string): boolean {
+	return !!member.away_from && !!member.away_to && today <= member.away_to;
 }
