@@ -1,9 +1,5 @@
 import { supabaseAdmin } from './supabase-admin';
 
-/**
- * Names of the given users, keyed by id, limited to `orgId`. Ids from another organization are
- * left out, so a name never leaks across tenants. Null and repeated ids are ignored.
- */
 export async function technicianNames(
 	orgId: string,
 	ids: (string | null | undefined)[]

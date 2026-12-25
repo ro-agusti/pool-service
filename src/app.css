@@ -1,30 +1,24 @@
 @import 'tailwindcss';
 
 @theme {
-	/* ClearWave brand colors */
-	--color-primary: #0ea5e9; /* sky-500 */
-	--color-primary-dark: #0284c7; /* sky-600 */
+	--color-primary: #0ea5e9;
+	--color-primary-dark: #0284c7;
 
-	/* Surfaces */
-	--color-surface: #f8fafc; /* slate-50 */
+	--color-surface: #f8fafc;
 	--color-card: #ffffff;
-	--color-border: #e2e8f0; /* slate-200 */
+	--color-border: #e2e8f0;
 
-	/* Text */
-	--color-text: #0f172a; /* slate-900 */
-	--color-muted: #64748b; /* slate-500 */
+	--color-text: #0f172a;
+	--color-muted: #64748b;
 
-	/* Status */
-	--color-success: #22c55e; /* green-500 */
-	--color-warning: #f59e0b; /* amber-500 */
-	--color-danger: #ef4444; /* red-500 */
+	--color-success: #22c55e;
+	--color-warning: #f59e0b;
+	--color-danger: #ef4444;
 }
 
-/* Base styles */
 body {
 	@apply bg-surface text-text font-sans antialiased;
 }
-/* Shared form + button styles */
 @layer components {
 	.form-label {
 		@apply block text-sm font-medium text-text mb-1;

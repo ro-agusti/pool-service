@@ -1,4 +1,3 @@
-<!-- Bullet list with ✓ marks (landing page). -->
 <script lang="ts">
 	let { items }: { items: string[] } = $props();
 </script>

@@ -1,7 +1,3 @@
-<!--
-	Map of today's visits (grey) and nearby pending visits (numbered, blue). A nearby visit's
-	InfoWindow has an "Add to today" button that calls `onmove`.
--->
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { UNASSIGNED_COLOR, VISIT_STATUS_COLORS } from '$lib/constants';
@@ -32,7 +28,6 @@
 	const NEARBY = VISIT_STATUS_COLORS.pending;
 
 	onMount(() => {
-		// The InfoWindow HTML can't hold Svelte handlers, so its button calls this global.
 		window.moveVisit = (visitId) => onmove(visitId);
 		loadGoogleMaps().then(draw);
 		return () => {

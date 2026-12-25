@@ -1,4 +1,3 @@
-<!-- Pool type, volume, equipment and property notes; rows without a value are hidden. -->
 <script lang="ts">
 	import DetailRows from '$lib/components/DetailRows.svelte';
 	import type { PoolEquipment } from '$lib/database';

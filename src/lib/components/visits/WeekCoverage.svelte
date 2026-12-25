@@ -1,7 +1,3 @@
-<!--
-	Admin "Weekly coverage": per day, each technician's visit count and suburbs, unassigned
-	visits, and day-off conflicts.
--->
 <script lang="ts">
 	import Icon from '$lib/components/Icon.svelte';
 	import type { CoverageDay, TechCoverage } from '$lib/types/visits';

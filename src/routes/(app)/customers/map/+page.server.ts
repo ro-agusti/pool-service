@@ -1,11 +1,9 @@
-// src/routes/(app)/customers/map/+page.server.ts
 import type { PageServerLoad, Actions } from './$types';
 import { fail, redirect } from '@sveltejs/kit';
 import { allBelongToOrg, belongsToOrg } from '$lib/server/guards';
 import { supabaseAdmin as admin } from '$lib/server/supabase-admin';
 import { reassignPlan } from '$lib/server/visits';
 
-// ─── Load ─────────────────────────────────────────────────────────────────────
 export const load: PageServerLoad = async ({ locals }) => {
 	if (locals.user?.role !== 'admin') throw redirect(303, '/customers');
 
@@ -55,7 +53,6 @@ export const load: PageServerLoad = async ({ locals }) => {
 	};
 };
 
-// ─── Actions ──────────────────────────────────────────────────────────────────
 export const actions: Actions = {
 	reassignTechnician: async ({ request, locals }) => {
 		const form = await request.formData();
@@ -86,7 +83,6 @@ export const actions: Actions = {
 			return fail(400, { error: 'Invalid technician' });
 		}
 
-		// Plans outside the org are skipped (reassignPlan returns false).
 		for (const rec of assignments) {
 			await reassignPlan(locals.user!, rec.planId, rec.technicianId, 'Auto-assigned zone');
 		}

@@ -1,10 +1,8 @@
-<!-- Service tasks with checkboxes and subtotal. Submits `tasks_completed` (JSON array of ids). -->
 <script lang="ts">
 	import { toggled } from '$lib/utils/sets';
 
 	interface Props {
 		services: { id: string; name: string; unit_price: number }[];
-		/** Ids of the checked services. */
 		checked: Set<string>;
 	}
 

@@ -39,7 +39,6 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 		}
 	}
 
-	// Get technician names for active plans
 	const activeTechIds = [
 		...new Set(
 			properties
@@ -62,7 +61,6 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 		};
 	});
 
-	// Invoices for all properties of this customer
 	const propertyIds = propertiesWithPlan.map((p) => p.id);
 	const { data: invoices } =
 		propertyIds.length > 0

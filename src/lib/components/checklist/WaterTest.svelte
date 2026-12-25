@@ -1,8 +1,3 @@
-<!--
-	Water-test inputs (one per parameter, submitted by name) with status badge and dosing
-	recommendation. Ticking "Applied" on a recommendation calls `onapply` so the page can add
-	the dose to the chemicals.
--->
 <script lang="ts">
 	import type { WaterParamKey } from '$lib/database';
 	import { toggled } from '$lib/utils/sets';
@@ -15,12 +10,9 @@
 	} from '$lib/water';
 
 	interface Props {
-		/** Input text per parameter. */
 		values: Record<WaterParamKey, string>;
 		volumeLitres: number | null;
-		/** Where to set the pool volume when it's missing. */
 		editVolumeHref: string;
-		/** Show the "Applied" checkboxes (only when creating the checklist). */
 		canMarkApplied: boolean;
 		onapply: (key: WaterParamKey) => void;
 	}

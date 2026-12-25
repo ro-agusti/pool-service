@@ -14,7 +14,6 @@
 	let { data }: { data: PageData } = $props();
 	let { visits, route, routeVisits, selectedDate, today, backlog, weekDates } = $derived(data);
 
-	// Starts at the saved route origin; OriginPicker restores the session's choice on mount.
 	// svelte-ignore state_referenced_locally
 	let origin = $state<RouteOrigin | null>(
 		route?.origin_lat != null && route?.origin_lng != null
@@ -22,7 +21,6 @@
 			: null
 	);
 
-	/** The optimized route if there is one, otherwise the day's visits by scheduled time. */
 	let stops = $derived.by((): RouteStop[] => {
 		if (routeVisits.length) {
 			return routeVisits.flatMap((rv) =>

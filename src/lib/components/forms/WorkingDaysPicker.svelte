@@ -1,7 +1,3 @@
-<!--
-	Mon → Sun toggle chips for `users.working_days` (1 = Mon … 7 = Sun). Each selected day is
-	submitted as a `working_days` field.
--->
 <script lang="ts">
 	import { WEEKDAYS_SHORT } from '$lib/constants';
 

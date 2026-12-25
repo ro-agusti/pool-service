@@ -1,7 +1,3 @@
-<!--
-	A nearby pending visit: number, customer, address, when and how far, and "Add to today".
-	The form's id (`move-form-<visitId>`) lets the map's InfoWindow button submit it.
--->
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import Icon from '$lib/components/Icon.svelte';
@@ -20,14 +16,12 @@
 		};
 		number: number;
 		today: string;
-		/** Date the visit is moved to. */
 		toDate: string;
 		selected: boolean;
 	}
 
 	let { visit, number, today, toDate, selected }: Props = $props();
 
-	/** 'Today', 'Tomorrow' or 'In N days'. */
 	function relativeDay(date: string): string {
 		const days = Math.round(
 			(Date.parse(date + 'T00:00:00Z') - Date.parse(today + 'T00:00:00Z')) / 86_400_000

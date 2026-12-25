@@ -1,7 +1,3 @@
-<!--
-	"Starting from": address autocomplete or device location. The choice is kept in
-	sessionStorage (`route_origin`) so it survives navigating between days.
--->
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import Icon from '$lib/components/Icon.svelte';

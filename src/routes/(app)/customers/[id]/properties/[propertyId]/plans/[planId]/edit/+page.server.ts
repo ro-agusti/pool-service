@@ -1,4 +1,3 @@
-// src/routes/(app)/customers/[id]/properties/[propertyId]/plans/[planId]/edit/+page.server.ts
 import { redirect, fail, error } from '@sveltejs/kit';
 import { belongsToOrg } from '$lib/server/guards';
 import type { Actions, PageServerLoad } from './$types';
@@ -50,7 +49,6 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 };
 
 export const actions: Actions = {
-	// params.planId / params.propertyId are verified to belong to the user's org in hooks.server.ts
 	update: async ({ request, params, locals }) => {
 		const orgId = locals.user!.org_id;
 		const form = await request.formData();
@@ -70,8 +68,6 @@ export const actions: Actions = {
 			return fail(400, { error: 'Invalid technician' });
 		}
 
-		// The plan must belong to the property in the URL: hooks only check each id against the
-		// org, and the visits below are generated for this property.
 		const { data: before } = await admin
 			.from('service_plans')
 			.select(
@@ -102,16 +98,13 @@ export const actions: Actions = {
 		const scheduleChanged =
 			before.recurrence !== recurrence ||
 			before.preferred_day_of_week !== preferred_day_of_week ||
-			// The database returns 'HH:MM:SS'; the form sends 'HH:MM'.
 			before.preferred_time?.slice(0, 5) !== preferred_time.slice(0, 5);
 
 		if (!active) {
 			await deleteUpcomingPlanVisits(params.planId, orgId);
 		} else if (!before.active || scheduleChanged) {
-			// A new schedule (or a reactivated plan) needs fresh visits.
 			await regeneratePlanVisits({ ...before, ...changes }, orgId);
 		} else {
-			// Same schedule: keep the visits (and any made by hand), only change who does them.
 			await moveUpcomingPlanVisits(
 				locals.user!,
 				params.planId,

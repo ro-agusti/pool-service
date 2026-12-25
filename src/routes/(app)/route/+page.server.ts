@@ -41,7 +41,6 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		.eq('scheduled_date', selectedDate)
 		.order('scheduled_time');
 
-	// Ambos roles ven solo sus propias visitas en esta página
 	const { data: result } = await visitsQuery.eq('technician_id', locals.user!.id);
 	const visitsRaw = result ?? [];
 
@@ -69,7 +68,6 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const { data: backlogRaw } = await backlogQuery.eq('technician_id', locals.user!.id);
 	const backlog = (backlogRaw ?? []).filter((v) => v.properties?.lat && v.properties?.lng);
 
-	// Every user (admin or technician) sees their own optimized route for the day
 	const { data: route } = await admin
 		.from('routes')
 		.select('id, status, optimized_at, date, origin_lat, origin_lng')
@@ -77,7 +75,6 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		.eq('technician_id', locals.user!.id)
 		.maybeSingle();
 
-	// org-scope-ok: `route` is the signed-in user's own, found just above
 	const { data: routeVisits } = route
 		? await admin
 				.from('route_visits')
@@ -155,10 +152,8 @@ export const actions: Actions = {
 						}
 					};
 
-			// Same as origin so Google can freely reorder all visits
 			const apiDestination = apiOrigin;
 
-			// All visits as intermediates
 			const apiIntermediates = (hasOrigin ? validVisits : validVisits.slice(1)).map((v) => ({
 				location: { latLng: { latitude: v.properties.lat, longitude: v.properties.lng } }
 			}));
@@ -196,8 +191,6 @@ export const actions: Actions = {
 				validVisits.map((v) => v.scheduled_time)
 			);
 
-			// legs[0] runs from the origin to the first intermediate. Without an origin the first
-			// visit is the starting point, so it has no leg and visit i arrives via legs[i - 1].
 			const routeVisitsData = reordered.map((v, i) => {
 				const leg = hasOrigin ? legs[i] : legs[i - 1];
 				const durStr = leg?.duration ?? '0s';
@@ -255,7 +248,6 @@ async function saveRoute(
 	originLat: number | null,
 	originLng: number | null
 ) {
-	// org-scope-ok: saveRoute only gets locals.user, so these are its own routes
 	const { data: existing } = await admin
 		.from('routes')
 		.select('id')
@@ -264,13 +256,11 @@ async function saveRoute(
 		.maybeSingle();
 
 	if (existing) {
-		// org-scope-ok: `existing` is the user's own route, found just above
 		const { error: stopsError } = await admin
 			.from('route_visits')
 			.delete()
 			.eq('route_id', existing.id);
 		if (stopsError) error(500, 'Could not replace the route');
-		// org-scope-ok: `existing` is the user's own route, found just above
 		const { error: routeError } = await admin.from('routes').delete().eq('id', existing.id);
 		if (routeError) error(500, 'Could not replace the route');
 	}
@@ -292,7 +282,6 @@ async function saveRoute(
 	if (insertError || !route) error(500, 'Could not save the route');
 
 	if (routeVisits.length > 0) {
-		// org-scope-ok: `route` was just inserted with user.org_id
 		const { error: stopsError } = await admin
 			.from('route_visits')
 			.insert(routeVisits.map((rv) => ({ ...rv, route_id: route.id })));
@@ -300,10 +289,6 @@ async function saveRoute(
 	}
 }
 
-/**
- * Minutes since midnight the day's ETAs count from. Today it's now in Sydney (the server's clock is
- * usually UTC). Any other day it's the earliest booked time, or the first bookable slot.
- */
 function routeStartMinutes(date: string, times: (string | null)[]): number {
 	if (date === todayISO()) return nowMinutes();
 	const booked = times

@@ -1,4 +1,3 @@
-<!-- A customer's invoices, grouped into Pending (incl. overdue) and Paid. -->
 <script lang="ts">
 	import InvoiceStatusBadge from '$lib/components/InvoiceStatusBadge.svelte';
 	import { formatDate } from '$lib/utils/format';

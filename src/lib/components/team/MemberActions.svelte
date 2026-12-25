@@ -1,7 +1,3 @@
-<!--
-	Status actions for a team member: "Mark as away", "Deactivate account" (non-admins) and
-	"Reactivate". Posts to `?/markAway`, `?/deactivate` and `?/reactivate`.
--->
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import type { SubmitFunction } from '@sveltejs/kit';
@@ -13,12 +9,10 @@
 			name: string | null;
 			role: string;
 			status: MemberStatus;
-			/** Has a current or upcoming away period (cancelled from the banner). */
 			awayPlanned: boolean;
 			away_from: string | null;
 			away_to: string | null;
 		};
-		/** Active plans that move to the admin on deactivation. */
 		assignedCount: number;
 	}
 
@@ -28,10 +22,8 @@
 	let showDeactivate = $state(false);
 	let awayFrom = $state('');
 	let awayTo = $state('');
-	/** Action currently submitting, for the button labels. */
 	let pending = $state<'markAway' | 'deactivate' | 'reactivate' | null>(null);
 
-	/** `use:enhance` that tracks `pending` and runs `after` once the page data is updated. */
 	function track(action: NonNullable<typeof pending>, after?: () => void): SubmitFunction {
 		return () => {
 			pending = action;

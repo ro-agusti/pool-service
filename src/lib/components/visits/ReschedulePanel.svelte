@@ -1,4 +1,3 @@
-<!-- Inline "Reschedule visit" form (new date + technician). Posts to `?/rescheduleVisit`. -->
 <script lang="ts" module>
 	export interface RescheduleTechnician {
 		id: string;
@@ -14,16 +13,13 @@
 	interface Props {
 		visitId: string;
 		technicians: RescheduleTechnician[];
-		/** Date preselected when the panel opens ('YYYY-MM-DD'). */
 		initialDate: string;
-		/** Technician preselected when the panel opens. */
 		initialTechId: string | null;
 		onclose: () => void;
 	}
 
 	let { visitId, technicians, initialDate, initialTechId, onclose }: Props = $props();
 
-	// Initial values only; the inputs own them after the panel opens.
 	// svelte-ignore state_referenced_locally
 	let date = $state(initialDate);
 	// svelte-ignore state_referenced_locally

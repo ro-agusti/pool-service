@@ -1,4 +1,3 @@
-<!-- On-screen invoice: business header, number/date/status, bill to, line items and total. -->
 <script lang="ts">
 	import { orgAddress, type InvoiceDocument } from '$lib/invoice';
 	import { formatDate } from '$lib/utils/format';

@@ -1,4 +1,3 @@
-// src/routes/(app)/settings/team/+page.server.ts
 import { fail } from '@sveltejs/kit';
 import { belongsToOrg } from '$lib/server/guards';
 import type { Actions, PageServerLoad } from './$types';
@@ -71,7 +70,6 @@ export const actions: Actions = {
 
 		if (userId === locals.user!.id) return fail(400, { error: "You can't delete yourself" });
 
-		// Must check org membership BEFORE touching auth: deleteUser works on any user id.
 		if (!(await belongsToOrg('users', userId, locals.user!.org_id))) {
 			return fail(404, { error: 'Team member not found' });
 		}

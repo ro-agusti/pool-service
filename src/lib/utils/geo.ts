@@ -1,4 +1,3 @@
-/** Great-circle distance in km between two lat/lng points (haversine formula). */
 export function kmBetween(lat1: number, lng1: number, lat2: number, lng2: number): number {
 	const R = 6371;
 	const toRad = (deg: number) => (deg * Math.PI) / 180;

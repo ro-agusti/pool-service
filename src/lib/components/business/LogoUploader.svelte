@@ -1,4 +1,3 @@
-<!-- Business logo preview with Upload / Change / Remove. Submits `logo_url`. -->
 <script lang="ts">
 	import Icon from '$lib/components/Icon.svelte';
 	import { uploadPublicFile } from '$lib/supabase/storage';

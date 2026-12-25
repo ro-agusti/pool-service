@@ -62,7 +62,6 @@
 </script>
 
 <div>
-	<!-- Header -->
 	<div class="mb-4">
 		<a
 			href="/route?date={selectedDate}"
@@ -92,10 +91,8 @@
 
 	<TechLegend {technicians} />
 
-	<!-- Map -->
 	<div bind:this={mapEl} class="w-full h-80 rounded-xl border border-border mb-4 bg-surface"></div>
 
-	<!-- Visit list grouped by technician -->
 	{#if visits.length === 0}
 		<div class="bg-card border border-border rounded-xl p-8 text-center text-muted text-sm">
 			No visits scheduled for this day

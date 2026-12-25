@@ -1,7 +1,3 @@
-<!--
-	A product with move up/down, edit and delete. Posts to `?/reorder` (with the ids of every
-	product in display order) and `?/delete`.
--->
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import Icon from '$lib/components/Icon.svelte';
@@ -11,7 +7,6 @@
 		product: Product;
 		isFirst: boolean;
 		isLast: boolean;
-		/** Comma-separated ids of all products in display order. */
 		allIds: string;
 		onedit: () => void;
 	}

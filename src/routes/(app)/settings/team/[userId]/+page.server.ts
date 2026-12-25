@@ -1,4 +1,3 @@
-// src/routes/(app)/settings/team/[userId]/+page.server.ts
 import { error, fail, redirect } from '@sveltejs/kit';
 import { PUBLIC_GOOGLE_MAPS_KEY } from '$env/static/public';
 import type { PageServerLoad, Actions } from './$types';
@@ -51,11 +50,9 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 	};
 };
 
-/** True for a 'YYYY-MM-DD' string. */
 const isISODate = (value: unknown): value is string =>
 	typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
 
-/** Coordinates for an address, or null when Google can't geocode it. */
 async function geocode(address: string): Promise<{ lat: number; lng: number } | null> {
 	try {
 		const res = await fetch(
@@ -80,7 +77,6 @@ export const actions: Actions = {
 		const address = form.get('address') as string | null;
 		const workingDays = form.getAll('working_days').map(Number);
 
-		// No address clears the home location; an address Google can't place keeps the old one.
 		const coords = address ? await geocode(address) : { lat: null, lng: null };
 
 		const { error: updateError } = await admin
@@ -119,7 +115,6 @@ export const actions: Actions = {
 			.eq('id', params.userId);
 		if (updateError) return fail(500, { error: 'Could not save the away period.' });
 
-		// Skip all pending visits in the range
 		const { data: visitsToSkip } = await admin
 			.from('visits')
 			.select('id')
@@ -139,14 +134,12 @@ export const actions: Actions = {
 	},
 
 	cancelAway: async ({ params, locals }) => {
-		// Get away period before clearing it
 		const { data: member } = await admin
 			.from('users')
 			.select('away_from, away_to')
 			.eq('id', params.userId)
 			.single();
 
-		// Reactivate skipped visits in the away period
 		if (member?.away_from && member?.away_to) {
 			const { data: visitsToRestore } = await admin
 				.from('visits')
@@ -178,8 +171,6 @@ export const actions: Actions = {
 		const adminId = locals.user!.id;
 		const today = todayISO();
 
-		// Only technicians can be deactivated (the page offers it for them only). This also stops
-		// an admin from locking themselves out.
 		const { data: member } = await admin
 			.from('users')
 			.select('role')
@@ -189,7 +180,6 @@ export const actions: Actions = {
 			return fail(400, { error: 'Admins cannot be deactivated.' });
 		}
 
-		// Their active plans move to the admin with their upcoming visits (dates kept).
 		const { data: plans, error: plansError } = await admin
 			.from('service_plans')
 			.select('id')
@@ -201,7 +191,6 @@ export const actions: Actions = {
 			await reassignPlan(locals.user!, plan.id, adminId, 'Technician deactivated');
 		}
 
-		// Upcoming one-off visits (not from a plan) would stay with someone who can't sign in.
 		const { data: oneOffs } = await admin
 			.from('visits')
 			.select('id')

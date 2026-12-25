@@ -1,14 +1,11 @@
-<!-- A landing feature: tag, two-line title, text and bullets beside a phone screenshot. -->
 <script lang="ts" module>
 	export interface Feature {
 		tag: string;
-		/** Rendered on two lines. */
 		title: [string, string];
 		text: string;
 		bullets: string[];
 		image: string;
 		imageAlt: string;
-		/** Screenshot on the left on desktop. */
 		imageFirst?: boolean;
 	}
 </script>

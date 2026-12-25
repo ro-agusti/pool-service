@@ -1,12 +1,5 @@
-// Browser uploads to Supabase Storage, as the signed-in user (bucket policies apply to the
-// `authenticated` role).
-
 import { createClient } from './client';
 
-/**
- * Uploads `file` to `bucket` under `<folder>/<timestamp>-<safe name>` and returns its public URL,
- * or null if the upload failed.
- */
 export async function uploadPublicFile(
 	bucket: string,
 	folder: string,

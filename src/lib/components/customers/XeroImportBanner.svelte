@@ -1,7 +1,3 @@
-<!--
-	"N new contacts found in Xero": pick contacts to import as customers. Posts to
-	`?/importXeroContacts`.
--->
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import Icon from '$lib/components/Icon.svelte';
@@ -21,7 +17,6 @@
 
 	const plural = (n: number) => (n === 1 ? 'contact' : 'contacts');
 
-	/** Contact data keyed by Xero id, as the import action expects. */
 	const maps = $derived({
 		names: Object.fromEntries(contacts.map((c) => [c.xeroId, c.name])),
 		emails: Object.fromEntries(contacts.map((c) => [c.xeroId, c.email])),

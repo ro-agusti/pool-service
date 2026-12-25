@@ -18,7 +18,6 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 		.eq('property_id', params.propertyId)
 		.order('created_at');
 
-	// Get technician names for all plans
 	const techMap = await technicianNames(
 		locals.user!.org_id,
 		(plansRaw ?? []).map((p) => p.technician_id)
@@ -29,7 +28,6 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 		technician_name: techMap[p.technician_id] ?? null
 	}));
 
-	// Next pending visit
 	const { data: nextVisit } = await locals.supabase
 		.from('visits')
 		.select('id, scheduled_date, scheduled_time, status')
@@ -40,7 +38,6 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 		.limit(1)
 		.maybeSingle();
 
-	// Visit history
 	const { data: visitHistory } = await locals.supabase
 		.from('visits')
 		.select('id, scheduled_date, scheduled_time, status, skip_reason, type, invoices(status)')

@@ -31,7 +31,6 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 		.eq('visit_id', params.id)
 		.maybeSingle();
 
-	// Check if Xero is connected for this org
 	const { data: integration } = await admin
 		.from('integrations')
 		.select('tenant_id, tenant_name')
@@ -39,7 +38,6 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 		.eq('provider', 'xero')
 		.maybeSingle();
 
-	// Invoice con snapshot completo
 	if (invoice?.lines_snapshot && invoice?.org_snapshot) {
 		const lines = invoice.lines_snapshot;
 		const total = lines.reduce((sum, l) => sum + l.total, 0);
@@ -54,7 +52,6 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 		};
 	}
 
-	// Invoice viejo sin snapshot
 	const { data: checklist } = await admin
 		.from('visit_checklists')
 		.select('tasks_completed, chemicals_added')
@@ -89,9 +86,6 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 	};
 };
 
-// ── Helpers ───────────────────────────────────────────────────────────────────
-
-/** The invoice page URL, keeping the "back to customer" link and adding `extra` params. */
 function invoiceUrl(
 	visitId: string,
 	fromCustomer: FormDataEntryValue | null,
@@ -106,7 +100,6 @@ function invoiceUrl(
 	return `/visits/${visitId}/invoice${query ? `?${query}` : ''}`;
 }
 
-/** Next invoice number for the org: one more than the highest so far. */
 async function nextInvoiceNumber(orgId: string): Promise<number> {
 	const { data } = await admin
 		.from('invoices')
@@ -118,7 +111,6 @@ async function nextInvoiceNumber(orgId: string): Promise<number> {
 	return (data?.invoice_number ?? 1000000) + 1;
 }
 
-/** Invoice lines from a checklist: one per completed service + one per chemical added. */
 function buildInvoiceLines(
 	checklist: Pick<Tables<'visit_checklists'>, 'tasks_completed' | 'chemicals_added'> | null,
 	products: Pick<Tables<'products'>, 'id' | 'name' | 'unit' | 'unit_price'>[]
@@ -144,8 +136,6 @@ function buildInvoiceLines(
 
 	return [...serviceLines, ...chemicalLines];
 }
-
-// ── Actions ───────────────────────────────────────────────────────────────────
 
 export const actions: Actions = {
 	create: async ({ params, locals, request }) => {
@@ -178,8 +168,6 @@ export const actions: Actions = {
 
 		const lines = buildInvoiceLines(checklist, products ?? []);
 
-		// The count of invoices repeated numbers after a deletion. Take max + 1 and retry if
-		// another invoice took the number first (needs a unique (org_id, invoice_number) index).
 		let insertError: { code: string } | null = null;
 		for (let attempt = 0; attempt < 3; attempt++) {
 			({ error: insertError } = await admin.from('invoices').insert({
@@ -197,9 +185,6 @@ export const actions: Actions = {
 		throw redirect(303, back);
 	},
 
-	// Marks the invoice paid in ClearWave only. Recording the payment in Xero needs a bank
-	// account, so it's done in Xero by hand. (Setting the Xero invoice to AUTHORISED only
-	// approved it; it still showed as unpaid there.)
 	markPaid: async ({ params, locals, request }) => {
 		const form = await request.formData();
 		const back = invoiceUrl(params.id, form.get('fromCustomer'));
@@ -218,7 +203,6 @@ export const actions: Actions = {
 		const form = await request.formData();
 		const fromCustomer = form.get('fromCustomer');
 
-		// 1. Get invoice + lines
 		const { data: invoice } = await admin
 			.from('invoices')
 			.select('*')
@@ -231,7 +215,6 @@ export const actions: Actions = {
 
 		const lines = invoice.lines_snapshot ?? [];
 
-		// 2. Get visit + customer
 		const { data: visit } = await admin
 			.from('visits')
 			.select(`id, scheduled_date, org_id, properties(customers(id, name, email, xero_contact_id))`)
@@ -243,12 +226,10 @@ export const actions: Actions = {
 
 		const customer = visit.properties?.customers;
 
-		// 3. Get valid Xero token
 		const auth = await getXeroToken(locals.user!.org_id);
 		if (!auth)
 			return fail(400, { xeroError: 'Xero not connected. Go to Settings → Integrations.' });
 
-		// 4. Find or create the contact, and remember it on the customer
 		let xeroContactId = customer?.xero_contact_id ?? null;
 		if (!xeroContactId && customer) {
 			xeroContactId = await findOrCreateXeroContact(auth, customer);
@@ -263,7 +244,6 @@ export const actions: Actions = {
 
 		if (!xeroContactId) return fail(500, { xeroError: 'Could not find or create contact in Xero' });
 
-		// 5. Create invoice in Xero
 		const dueDateStr = addDays(visit.scheduled_date, 14);
 
 		const {
@@ -280,7 +260,6 @@ export const actions: Actions = {
 						Contact: { ContactID: xeroContactId },
 						DueDate: dueDateStr,
 						Status: 'DRAFT',
-						//LineAmountTypes: 'EXCLUSIVE',
 						LineItems: lines.map((l) => ({
 							Description: l.name,
 							Quantity: l.qty,
@@ -297,7 +276,6 @@ export const actions: Actions = {
 		const xeroInvoiceId = invoiceData?.Invoices?.[0]?.InvoiceID;
 		if (!xeroInvoiceId) return fail(500, { xeroError: 'Xero did not return an invoice ID' });
 
-		// 6. Save xero_invoice_id back to ClearWave
 		await admin
 			.from('invoices')
 			.update({ xero_invoice_id: xeroInvoiceId, xero_synced_at: new Date().toISOString() })

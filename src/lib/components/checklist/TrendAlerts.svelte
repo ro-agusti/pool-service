@@ -1,4 +1,3 @@
-<!-- "pH elevated for 3 consecutive visits" pills. Renders nothing when there are no alerts. -->
 <script lang="ts">
 	import type { TrendAlert } from '$lib/water';
 

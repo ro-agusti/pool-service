@@ -42,7 +42,6 @@
 		fromRoute ? '← Route' : fromCustomerResolved ? '← Property' : '← Visits'
 	);
 
-	// Trend: oldest → current, chronological
 	let trendPoints = $derived(
 		!checklist || !visitHistory
 			? []
@@ -58,7 +57,6 @@
 </script>
 
 <div>
-	<!-- Header -->
 	<div class="mb-4">
 		<div class="flex items-center gap-3 mb-2">
 			<a href={backHref} class="text-sm text-muted hover:text-text transition-colors">{backLabel}</a
@@ -86,7 +84,6 @@
 		<WaterTrendTable points={trendPoints} />
 		<ChecklistSummary {checklist} {productMap} />
 
-		<!-- Edit checklist (small) -->
 		{#if !existingInvoice}
 			<a
 				href="/visits/{visit.id}/checklist{fromRoute ? '?from=route' : ''}"

@@ -1,7 +1,3 @@
-<!--
-	Invoice actions: "Save invoice" before one exists; afterwards Download PDF, Send by email,
-	Sync to Xero and Mark as paid. Posts to `?/create`, `?/syncXero` and `?/markPaid`.
--->
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import Icon from '$lib/components/Icon.svelte';
@@ -11,10 +7,8 @@
 
 	interface Props {
 		doc: InvoiceDocument;
-		/** The saved invoice, or null before "Save invoice". */
 		invoice: { status: string | null; xero_invoice_id: string | null } | null;
 		xeroConnected: boolean;
-		/** Customer id to return to, kept across actions. */
 		fromCustomer: string | null | undefined;
 	}
 

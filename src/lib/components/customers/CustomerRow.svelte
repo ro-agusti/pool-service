@@ -1,4 +1,3 @@
-<!-- A customer in the list: initial, name (with Xero mark if linked), email and phone. -->
 <script lang="ts">
 	import Icon from '$lib/components/Icon.svelte';
 	import XeroMark from '$lib/components/XeroMark.svelte';

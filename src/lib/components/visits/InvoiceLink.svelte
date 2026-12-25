@@ -1,7 +1,3 @@
-<!--
-	"View invoice" when one exists, "Create invoice" once the visit is completed with a checklist,
-	otherwise a disabled row saying what's missing.
--->
 <script lang="ts">
 	import Icon from '$lib/components/Icon.svelte';
 

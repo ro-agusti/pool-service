@@ -1,4 +1,3 @@
-<!-- "Edit details" form for a team member. Posts to `?/updateMember`; closes after a successful save. -->
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import AddressInput from '$lib/components/forms/AddressInput.svelte';
@@ -18,7 +17,6 @@
 
 	let { member, onclose }: Props = $props();
 
-	// Initial values only; the form owns them while open (it's remounted on each edit).
 	// svelte-ignore state_referenced_locally
 	let name = $state(member.name ?? '');
 	// svelte-ignore state_referenced_locally
@@ -45,7 +43,6 @@
 			return async ({ result, update }) => {
 				await update();
 				saving = false;
-				// Stay open on failure so the error shows next to what was typed.
 				if (result.type === 'success') onclose();
 			};
 		}}

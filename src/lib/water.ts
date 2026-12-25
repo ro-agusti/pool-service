@@ -1,20 +1,13 @@
-/**
- * Water chemistry: ideal ranges for each water-test parameter, reading status, trend alerts,
- * dosing recommendations and how a recommended dose is added to the "chemicals added" lines.
- */
 import type { ChemicalAdded, WaterParamKey } from '$lib/database';
 
 export interface WaterParam {
 	key: WaterParamKey;
 	label: string;
-	/** Compact label for tight grids (visit detail). */
 	shortLabel: string;
 	unit: string;
 	min: number;
 	max: number;
-	/** Target value that dosing aims for. */
 	ideal: number;
-	/** `step` of the number input. */
 	step: string;
 }
 
@@ -83,10 +76,8 @@ export const WATER_PARAMS: readonly WaterParam[] = [
 
 export type WaterStatus = 'ok' | 'low' | 'high' | 'empty';
 
-/** One set of readings (a visit_checklists row or part of one). */
 export type WaterReadings = Partial<Record<WaterParamKey, number | null>>;
 
-/** Parses the text of a reading input; `null` when empty or not a number. */
 export function parseReading(text: string): number | null {
 	const v = parseFloat(text);
 	return isNaN(v) ? null : v;
@@ -110,14 +101,9 @@ export const WATER_STATUS_STYLE: Record<WaterStatus, { bg: string; badge: string
 export interface TrendAlert {
 	param: WaterParam;
 	direction: 'high' | 'low';
-	/** Consecutive visits (counting back from the latest) with that status. */
 	count: number;
 }
 
-/**
- * Parameters that have been out of range in the same direction for 2+ consecutive visits,
- * counting back from the last entry. `history` is ordered oldest → newest.
- */
 export function trendAlerts(history: (WaterReadings | null)[]): TrendAlert[] {
 	if (history.length < 2) return [];
 	const alerts: TrendAlert[] = [];
@@ -132,11 +118,8 @@ export function trendAlerts(history: (WaterReadings | null)[]): TrendAlert[] {
 	return alerts;
 }
 
-// ─── Dosing ───
-
 export interface DosingRecommendation {
 	action: string;
-	/** Human-readable amount, e.g. "350 g", "1.2 L", "~15% water". */
 	amount: string;
 }
 
@@ -149,10 +132,6 @@ const waterReplacement = (val: number, ideal: number): DosingRecommendation => (
 	amount: `~${Math.round(((val - ideal) / val) * 100)}% water`
 });
 
-/**
- * What to add to bring `value` back into range, for a pool of `volumeLitres`.
- * `null` when the reading is in range.
- */
 export function dosingRecommendation(
 	param: WaterParam,
 	value: number,
@@ -208,9 +187,6 @@ export function dosingRecommendation(
 	}
 }
 
-// ─── Chemicals added ───
-
-/** A "chemicals added" row while editing: `amount` is the input text. Custom rows have no product_id. */
 export interface ChemLine {
 	product_id: string;
 	name: string;
@@ -228,7 +204,6 @@ export function chemLinesTotal(lines: ChemLine[]): number {
 	}, 0);
 }
 
-/** Lines with a positive amount, in the shape stored in visit_checklists.chemicals_added. */
 export function toChemicalsAdded(lines: ChemLine[]): ChemicalAdded[] {
 	return lines
 		.filter((c) => c.amount !== '' && parseFloat(c.amount) > 0)
@@ -241,7 +216,6 @@ export function toChemicalsAdded(lines: ChemLine[]): ChemicalAdded[] {
 		}));
 }
 
-/** Catalog keywords of the product that corrects each out-of-range case. */
 const DOSE_PRODUCT_KEYWORDS: Partial<Record<`${WaterParamKey}_${'low' | 'high'}`, string[]>> = {
 	ph_low: ['soda ash', 'sodium carbonate', 'ph increaser', 'ph up'],
 	ph_high: ['dry acid', 'sodium bisulfate', 'ph reducer', 'ph down', 'acid'],
@@ -253,7 +227,6 @@ const DOSE_PRODUCT_KEYWORDS: Partial<Record<`${WaterParamKey}_${'low' | 'high'}`
 	calcium_hardness_low: ['calcium', 'hardness', 'calcium hardness']
 };
 
-/** Parses "350 g" / "1.2 L"… normalising g → kg and mL → L. */
 function parseDoseAmount(text: string): { value: number; unit: string } | null {
 	const m = text.match(/^([\d.]+)\s*(kg|g|L|mL|tabs)?$/i);
 	if (!m) return null;
@@ -272,11 +245,6 @@ function parseDoseAmount(text: string): { value: number; unit: string } | null {
 
 const formatAmount = (n: number) => n.toFixed(2).replace(/\.00$/, '');
 
-/**
- * Returns `lines` with the recommended dose for `value` added: to the matching catalog product
- * if there is one, otherwise to (or as) a custom line named after the recommendation.
- * Returns `lines` unchanged when there is nothing to dose.
- */
 export function addRecommendedDose(
 	lines: ChemLine[],
 	param: WaterParam,
@@ -300,7 +268,6 @@ export function addRecommendedDose(
 	if (productIdx !== -1) {
 		const line = lines[productIdx];
 		let amount = parsed.value;
-		// Only convert if the catalog unit differs from the normalised unit
 		const lineUnit = line.unit.toLowerCase();
 		if (parsed.unit.toLowerCase() === 'kg' && lineUnit === 'g') amount *= 1000;
 		if (parsed.unit.toLowerCase() === 'l' && lineUnit === 'ml') amount *= 1000;

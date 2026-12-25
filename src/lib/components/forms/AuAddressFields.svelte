@@ -1,7 +1,3 @@
-<!--
-	Street, suburb, state and postcode inputs (`address`, `suburb`, `state`, `postcode`). Picking a
-	Google Places suggestion in the street input fills the other fields.
--->
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { AU_STATES } from '$lib/constants';
@@ -16,10 +12,8 @@
 		};
 		streetLabel?: string;
 		required?: boolean;
-		/** Suburb, state and postcode on one row. */
 		compact?: boolean;
 		placeholders?: { suburb?: string; postcode?: string };
-		/** Prefix for input ids, to keep them unique on the page. */
 		idPrefix?: string;
 		labelClass?: string;
 		inputClass?: string;

@@ -1,9 +1,5 @@
-// "What should I do next?" on the route page: picks the technician's next action from the day's
-// stops and overdue visits with fixed rules. Pure logic, no UI.
-
 import { kmBetween } from '$lib/utils/geo';
 
-/** An overdue visit this close to the technician (km) may jump ahead of the next stop. */
 export const NEARBY_KM = 2;
 
 interface Place {
@@ -14,7 +10,6 @@ interface Place {
 	lng: number | null;
 }
 
-/** A stop of today's route, in route order. */
 export interface NextStepStop extends Place {
 	status: string;
 }
@@ -25,9 +20,7 @@ export interface NextStepOverdue extends Place {
 
 export interface NextStep {
 	kind: 'finish' | 'overdue' | 'next' | 'done';
-	/** The action, e.g. "Head to Smith at 12 Beach Rd". */
 	title: string;
-	/** Why this action, in one sentence. */
 	reason: string;
 	visitId: string | null;
 	address: string | null;
@@ -63,16 +56,6 @@ function step(kind: NextStep['kind'], title: string, reason: string, place?: Pla
 	};
 }
 
-/**
- * The next action, by these rules in order:
- * 1. A visit in progress: finish it.
- * 2. An overdue visit within NEARBY_KM and closer than the next stop: go there (most overdue
- *    first, then closest).
- * 3. The next pending stop in route order.
- * 4. No stops left: the closest overdue visit (the most overdue without a position), or done.
- *
- * The technician is taken to be at the last completed stop, or at `origin` before any.
- */
 export function nextStep(input: {
 	origin: { lat: number; lng: number } | null;
 	stops: NextStepStop[];

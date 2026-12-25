@@ -16,7 +16,6 @@
 	interface Props {
 		values?: PlanValues;
 		technicians: { id: string; name: string | null; working_days: number[] | null }[];
-		/** Shown (and submitted) only when creating a plan. */
 		startDate?: string;
 	}
 
@@ -24,7 +23,6 @@
 
 	const selectedTime = $derived(values.preferred_time?.slice(0, 5) ?? '09:00');
 
-	// Initial values only; the selects own them after mount.
 	// svelte-ignore state_referenced_locally
 	let dayOfWeek = $state(values.preferred_day_of_week ?? 0);
 	// svelte-ignore state_referenced_locally

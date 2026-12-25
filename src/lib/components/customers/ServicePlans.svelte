@@ -1,7 +1,3 @@
-<!--
-	"Service plan" section of a property: Active / Inactive / All filter, plan cards, and
-	"Add plan" (disabled while a plan is active).
--->
 <script lang="ts">
 	import type { ComponentProps } from 'svelte';
 	import CollapsibleSection from '$lib/components/CollapsibleSection.svelte';
@@ -12,9 +8,7 @@
 
 	interface Props {
 		plans: Plan[];
-		/** `/customers/<id>/properties/<id>` */
 		propertyHref: string;
-		/** Only admins can add, edit or delete plans. */
 		isAdmin: boolean;
 	}
 

@@ -13,12 +13,10 @@
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 	let isAdmin = $derived(page.data.user?.role === 'admin');
 
-	// Initial value only; the input owns it afterwards.
 	// svelte-ignore state_referenced_locally
 	let search = $state(data.search);
 	let debounce: ReturnType<typeof setTimeout>;
 
-	// Xero is only checked when the admin asks: it's too slow to run on every load.
 	let checkingXero = $state(false);
 	let bannerDismissed = $state(false);
 	let newXeroContacts = $derived(form && 'newXeroContacts' in form ? form.newXeroContacts : null);

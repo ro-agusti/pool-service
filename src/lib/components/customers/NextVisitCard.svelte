@@ -1,4 +1,3 @@
-<!-- "Next visit" card of a property: date, time and status, or "No upcoming visits". -->
 <script lang="ts">
 	import Icon from '$lib/components/Icon.svelte';
 	import { formatDate, formatTime } from '$lib/utils/format';

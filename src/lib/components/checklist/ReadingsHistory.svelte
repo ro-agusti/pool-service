@@ -1,11 +1,9 @@
-<!-- "Previous readings": water-test values of the last visits, with trend alerts. -->
 <script lang="ts">
 	import { WATER_PARAMS, trendAlerts, waterStatus, type WaterReadings } from '$lib/water';
 	import TrendAlerts from './TrendAlerts.svelte';
 	import { formatDate } from '$lib/utils/format';
 
 	interface Props {
-		/** Oldest → newest. */
 		points: { date: string; readings: WaterReadings | null }[];
 	}
 

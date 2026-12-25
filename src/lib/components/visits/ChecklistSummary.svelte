@@ -1,4 +1,3 @@
-<!-- Tasks, chemicals, notes and photos of a completed visit's checklist (visit detail). -->
 <script lang="ts">
 	import type { ChemicalAdded } from '$lib/database';
 
@@ -9,7 +8,6 @@
 			notes: string | null;
 			photos: string[] | null;
 		};
-		/** Product id → name, for the task list. */
 		productMap: Record<string, string> | null | undefined;
 	}
 

@@ -3,9 +3,7 @@
 	import type { Snippet } from 'svelte';
 
 	interface Props {
-		/** Error message returned by the action (`fail(…, { error })`). */
 		error?: string | null;
-		/** Named action, e.g. '?/update'. Omit for the default action. */
 		action?: string;
 		submitLabel: string;
 		savingLabel?: string;

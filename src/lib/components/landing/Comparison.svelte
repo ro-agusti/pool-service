@@ -1,7 +1,4 @@
-<!-- "Built for how you actually work": ClearWave vs traditional tools. -->
 <script lang="ts">
-	// "Works offline on-site" / "Requires internet at all times" rows are left out until the PWA
-	// is complete.
 	const clearwave = [
 		'AI route optimisation',
 		'Smart dosing recommendations',

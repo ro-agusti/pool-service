@@ -1,4 +1,3 @@
-<!-- Password input with a show/hide toggle. -->
 <script lang="ts">
 	import Icon from '$lib/components/Icon.svelte';
 
@@ -10,7 +9,6 @@
 		required?: boolean;
 		minlength?: number;
 		autocomplete?: 'current-password' | 'new-password' | 'off';
-		/** Classes of the input (the toggle sits inside it on the right). */
 		class?: string;
 	}
 

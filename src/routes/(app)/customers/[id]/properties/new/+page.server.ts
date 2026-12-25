@@ -49,11 +49,8 @@ export const actions: Actions = {
 				notes
 			});
 
-		// Geocode the full address
 		const fullAddress = `${address}, ${suburb} ${state} ${postcode}, Australia`;
 		const coords = await geocodeAddress(fullAddress);
-
-		// params.id (customer) is verified to belong to the user's org in hooks.server.ts
 
 		const { error } = await admin
 			.from('properties')
