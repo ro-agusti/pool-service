@@ -3,6 +3,7 @@ import type { PageServerLoad, Actions } from './$types';
 import { supabaseAdmin as admin } from '$lib/server/supabase-admin';
 import { getXeroToken } from '$lib/server/xero';
 import type { InvoiceLine, Tables } from '$lib/database';
+import { addDays } from '$lib/utils/dates';
 
 export const load: PageServerLoad = async ({ locals, params, url }) => {
 	const fromCustomer =
@@ -322,9 +323,7 @@ export const actions: Actions = {
 		if (!xeroContactId) return fail(500, { xeroError: 'Could not find or create contact in Xero' });
 
 		// 5. Create invoice in Xero
-		const dueDate = new Date(visit.scheduled_date);
-		dueDate.setDate(dueDate.getDate() + 14);
-		const dueDateStr = dueDate.toISOString().split('T')[0];
+		const dueDateStr = addDays(visit.scheduled_date, 14);
 
 		const {
 			ok,
