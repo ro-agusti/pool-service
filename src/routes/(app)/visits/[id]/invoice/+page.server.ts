@@ -1,7 +1,7 @@
 import { error, redirect, fail } from '@sveltejs/kit';
 import type { PageServerLoad, Actions } from './$types';
 import { supabaseAdmin as admin } from '$lib/server/supabase-admin';
-import { getXeroToken } from '$lib/server/xero';
+import { findOrCreateXeroContact, getXeroToken, xeroRequest } from '$lib/server/xero';
 import type { InvoiceLine, Tables } from '$lib/database';
 import { addDays } from '$lib/utils/dates';
 
@@ -223,6 +223,7 @@ export const actions: Actions = {
 			.from('invoices')
 			.select('*')
 			.eq('visit_id', params.id)
+			.eq('org_id', locals.user!.org_id)
 			.maybeSingle();
 
 		if (!invoice) return fail(400, { xeroError: 'Invoice not saved yet' });
@@ -235,6 +236,7 @@ export const actions: Actions = {
 			.from('visits')
 			.select(`id, scheduled_date, org_id, properties(customers(id, name, email, xero_contact_id))`)
 			.eq('id', params.id)
+			.eq('org_id', locals.user!.org_id)
 			.single();
 
 		if (!visit) return fail(404, { xeroError: 'Visit not found' });
@@ -246,77 +248,16 @@ export const actions: Actions = {
 		if (!auth)
 			return fail(400, { xeroError: 'Xero not connected. Go to Settings → Integrations.' });
 
-		// Helper: xero fetch that always requests JSON
-		const xeroGet = async (url: string) => {
-			const res = await fetch(url, {
-				headers: {
-					Authorization: `Bearer ${auth.token}`,
-					'Xero-tenant-id': auth.tenantId,
-					Accept: 'application/json'
-				}
-			});
-			const text = await res.text();
-			try {
-				return { ok: res.ok, data: JSON.parse(text) };
-			} catch {
-				console.error('Xero GET parse error:', text);
-				return { ok: false, data: null };
-			}
-		};
-
-		const xeroPost = async (url: string, body: unknown, method = 'PUT') => {
-			const res = await fetch(url, {
-				method,
-				headers: {
-					Authorization: `Bearer ${auth.token}`,
-					'Xero-tenant-id': auth.tenantId,
-					'Content-Type': 'application/json',
-					Accept: 'application/json'
-				},
-				body: JSON.stringify(body)
-			});
-			const text = await res.text();
-			console.log(`Xero ${method} ${url} →`, res.status, text);
-			try {
-				return { ok: res.ok, status: res.status, data: JSON.parse(text) };
-			} catch {
-				return { ok: false, status: res.status, data: null };
-			}
-		};
-
-		// 4. Find or create contact
+		// 4. Find or create the contact, and remember it on the customer
 		let xeroContactId = customer?.xero_contact_id ?? null;
-
 		if (!xeroContactId && customer) {
-			// Search by email
-			if (customer.email) {
-				const { ok, data } = await xeroGet(
-					`https://api.xero.com/api.xro/2.0/Contacts?where=EmailAddress%3D%3D%22${encodeURIComponent(customer.email)}%22`
-				);
-				if (ok && data?.Contacts?.length) xeroContactId = data.Contacts[0].ContactID;
-			}
-
-			// Search by name
-			if (!xeroContactId) {
-				const { ok, data } = await xeroGet(
-					`https://api.xero.com/api.xro/2.0/Contacts?where=Name%3D%3D%22${encodeURIComponent(customer.name)}%22`
-				);
-				if (ok && data?.Contacts?.length) xeroContactId = data.Contacts[0].ContactID;
-			}
-
-			// Create if still not found
-			if (!xeroContactId) {
-				const { ok, data } = await xeroPost('https://api.xero.com/api.xro/2.0/Contacts', {
-					Contacts: [{ Name: customer.name, EmailAddress: customer.email ?? undefined }]
-				});
-				if (ok) xeroContactId = data?.Contacts?.[0]?.ContactID ?? null;
-			}
-
+			xeroContactId = await findOrCreateXeroContact(auth, customer);
 			if (xeroContactId) {
 				await admin
 					.from('customers')
 					.update({ xero_contact_id: xeroContactId })
-					.eq('id', customer.id);
+					.eq('id', customer.id)
+					.eq('org_id', locals.user!.org_id);
 			}
 		}
 
@@ -329,23 +270,26 @@ export const actions: Actions = {
 			ok,
 			status,
 			data: invoiceData
-		} = await xeroPost('https://api.xero.com/api.xro/2.0/Invoices', {
-			Invoices: [
-				{
-					Type: 'ACCREC',
-					InvoiceNumber: `CW-${invoice.invoice_number}`,
-					Contact: { ContactID: xeroContactId },
-					DueDate: dueDateStr,
-					Status: 'DRAFT',
-					//LineAmountTypes: 'EXCLUSIVE',
-					LineItems: lines.map((l) => ({
-						Description: l.name,
-						Quantity: l.qty,
-						UnitAmount: l.unit_price,
-						TaxType: 'OUTPUT'
-					}))
-				}
-			]
+		} = await xeroRequest<{ Invoices?: { InvoiceID: string }[] }>(auth, '/Invoices', {
+			method: 'PUT',
+			body: {
+				Invoices: [
+					{
+						Type: 'ACCREC',
+						InvoiceNumber: `CW-${invoice.invoice_number}`,
+						Contact: { ContactID: xeroContactId },
+						DueDate: dueDateStr,
+						Status: 'DRAFT',
+						//LineAmountTypes: 'EXCLUSIVE',
+						LineItems: lines.map((l) => ({
+							Description: l.name,
+							Quantity: l.qty,
+							UnitAmount: l.unit_price,
+							TaxType: 'OUTPUT'
+						}))
+					}
+				]
+			}
 		});
 
 		if (!ok) return fail(500, { xeroError: `Xero rejected the invoice (${status})` });
@@ -357,7 +301,8 @@ export const actions: Actions = {
 		await admin
 			.from('invoices')
 			.update({ xero_invoice_id: xeroInvoiceId, xero_synced_at: new Date().toISOString() })
-			.eq('id', invoice.id);
+			.eq('id', invoice.id)
+			.eq('org_id', locals.user!.org_id);
 
 		throw redirect(303, invoiceUrl(params.id, fromCustomer, { xeroSuccess: '1' }));
 	}
