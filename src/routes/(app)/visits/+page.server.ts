@@ -8,53 +8,51 @@ import { dayOffReason, worksOnDay } from '$lib/utils/availability';
 import type { CoverageDay } from '$lib/types/visits';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
-	const dateParam = url.searchParams.get('date');
+	const user = locals.user!;
+	const isAdmin = user.role === 'admin';
 	const today = todayISO();
-	const selectedDate = dateParam ?? today;
+	const dateParam = url.searchParams.get('date');
+	const selectedDate = dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam) ? dateParam : today;
 
-	const isAdmin = locals.user!.role === 'admin';
-
-	// Week strip
 	const weekDays = weekOf(selectedDate);
-
-	const weekQuery = locals.supabase
-		.from('visits')
-		.select('scheduled_date')
-		.gte('scheduled_date', weekDays[0])
-		.lte('scheduled_date', weekDays[6]);
-	const { data: weekVisits } = await (isAdmin
-		? weekQuery
-		: weekQuery.eq('technician_id', locals.user!.id));
-
-	const datesWithVisits = new Set(weekVisits?.map((v) => v.scheduled_date) ?? []);
-	const weekDates = weekDays.map((date) => ({ date, hasVisits: datesWithVisits.has(date) }));
-
-	// Month calendar dots
 	const [sy, sm] = selectedDate.split('-').map(Number);
 	const { start: monthStart, end: monthEnd } = monthRange(sy, sm);
 
-	const monthQuery = locals.supabase
-		.from('visits')
-		.select('scheduled_date, status')
-		.gte('scheduled_date', monthStart)
-		.lte('scheduled_date', monthEnd);
-	const { data: monthVisits } = await (isAdmin
-		? monthQuery
-		: monthQuery.eq('technician_id', locals.user!.id));
+	/** Technicians only see their own visits; admins see the whole org (via RLS). */
+	const visitsOf = <Q extends { eq: (column: 'technician_id', value: string) => Q }>(query: Q) =>
+		isAdmin ? query : query.eq('technician_id', user.id);
 
-	// Agrupar por fecha: { date -> { total, completed } }
-	const monthMap: Record<string, { total: number; completed: number }> = {};
-	for (const v of monthVisits ?? []) {
-		if (!monthMap[v.scheduled_date]) monthMap[v.scheduled_date] = { total: 0, completed: 0 };
-		monthMap[v.scheduled_date].total++;
-		if (v.status === 'completed') monthMap[v.scheduled_date].completed++;
-	}
-
-	// Visits del día seleccionado
-	const visitsQuery = locals.supabase
-		.from('visits')
-		.select(
-			`
+	// None of these depend on each other, so they run in parallel.
+	const [
+		{ data: weekVisits },
+		{ data: monthVisits },
+		{ data: visitsRaw },
+		{ data: backlogRaw },
+		{ data: weekVisitsAll },
+		{ data: activeTechs }
+	] = await Promise.all([
+		// Week strip
+		visitsOf(
+			locals.supabase
+				.from('visits')
+				.select('scheduled_date')
+				.gte('scheduled_date', weekDays[0])
+				.lte('scheduled_date', weekDays[6])
+		),
+		// Month calendar dots
+		visitsOf(
+			locals.supabase
+				.from('visits')
+				.select('scheduled_date, status')
+				.gte('scheduled_date', monthStart)
+				.lte('scheduled_date', monthEnd)
+		),
+		// The selected day's visits
+		visitsOf(
+			locals.supabase
+				.from('visits')
+				.select(
+					`
     id, status, scheduled_time, type, notes, skip_reason, technician_id,
     service_plans ( recurrence, preferred_day_of_week ),
     properties (
@@ -63,115 +61,104 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     ),
     invoices ( status )
   `
-		)
-		.eq('scheduled_date', selectedDate)
-		.order('scheduled_time');
-
-	const result = await (isAdmin ? visitsQuery : visitsQuery.eq('technician_id', locals.user!.id));
-	const visitsRaw = result.data ?? [];
-
-	// Backlog
-	const backlogQuery = locals.supabase
-		.from('visits')
-		.select(
-			`
+				)
+				.eq('scheduled_date', selectedDate)
+				.order('scheduled_time')
+		),
+		// Backlog
+		visitsOf(
+			locals.supabase
+				.from('visits')
+				.select(
+					`
     id, status, scheduled_date, scheduled_time, skip_reason, technician_id,
     properties ( id, address, suburb, customers ( id, name ) )
   `
-		)
-		.in('status', ['pending', 'skipped'])
-		.lt('scheduled_date', today)
-		.order('scheduled_date');
-	const { data: backlogRaw } = await (isAdmin
-		? backlogQuery
-		: backlogQuery.eq('technician_id', locals.user!.id));
+				)
+				.in('status', ['pending', 'skipped'])
+				.lt('scheduled_date', today)
+				.order('scheduled_date')
+		),
+		// Weekly coverage (admin only)
+		isAdmin
+			? admin
+					.from('visits')
+					.select('id, scheduled_date, technician_id, status, properties ( suburb )')
+					.eq('org_id', user.org_id)
+					.gte('scheduled_date', weekDays[0])
+					.lte('scheduled_date', weekDays[6])
+					.in('status', ['pending', 'in_progress', 'completed'])
+			: { data: [] },
+		// Active technicians: coverage rows and the reschedule selector (admin only)
+		isAdmin
+			? admin
+					.from('users')
+					.select('id, name, working_days')
+					.eq('org_id', user.org_id)
+					.eq('active', true)
+					.order('name')
+			: { data: [] }
+	]);
 
-	// Technician names for the day's visits and the backlog (service role bypasses RLS on users)
-	const technicianIds = [
-		...new Set([...visitsRaw, ...(backlogRaw ?? [])].map((v) => v.technician_id))
-	];
-	let technicianMap: Record<string, string | null> = {};
-	if (technicianIds.length > 0) {
-		const { data: techs } = await admin.from('users').select('id, name').in('id', technicianIds);
-		technicianMap = Object.fromEntries((techs ?? []).map((t) => [t.id, t.name]));
+	const datesWithVisits = new Set((weekVisits ?? []).map((v) => v.scheduled_date));
+	const weekDates = weekDays.map((date) => ({ date, hasVisits: datesWithVisits.has(date) }));
+
+	const monthMap: Record<string, { total: number; completed: number }> = {};
+	for (const v of monthVisits ?? []) {
+		monthMap[v.scheduled_date] ??= { total: 0, completed: 0 };
+		monthMap[v.scheduled_date].total++;
+		if (v.status === 'completed') monthMap[v.scheduled_date].completed++;
+	}
+
+	// Technician names for the day's visits and the backlog. Active ones are already loaded for
+	// admins; only the rest (e.g. deactivated technicians) need a lookup.
+	const technicianMap: Record<string, string | null> = Object.fromEntries(
+		(activeTechs ?? []).map((t) => [t.id, t.name])
+	);
+	const missingIds = [
+		...new Set([...(visitsRaw ?? []), ...(backlogRaw ?? [])].map((v) => v.technician_id))
+	].filter((id) => id && !(id in technicianMap));
+	if (missingIds.length > 0) {
+		const { data: techs } = await admin
+			.from('users')
+			.select('id, name')
+			.eq('org_id', user.org_id)
+			.in('id', missingIds);
+		for (const t of techs ?? []) technicianMap[t.id] = t.name;
 	}
 	const withTechnicianName = <T extends { technician_id: string }>(v: T) => ({
 		...v,
 		technician_name: technicianMap[v.technician_id] ?? null
 	});
 
-	const visits = visitsRaw.map(withTechnicianName);
-	const backlog = (backlogRaw ?? []).map(withTechnicianName);
-
-	// Weekly coverage (admin only)
-
-	let weeklyCoverage: CoverageDay[] = [];
-	if (isAdmin) {
-		const { data: weekVisitsAll } = await admin
-			.from('visits')
-			.select(
-				`
-      id, scheduled_date, technician_id, status,
-      properties ( id, address, suburb, lat, lng,
-        customers ( name )
-      )
-    `
-			)
-			.eq('org_id', locals.user!.org_id)
-			.gte('scheduled_date', weekDays[0])
-			.lte('scheduled_date', weekDays[6])
-			.in('status', ['pending', 'in_progress', 'completed'])
-			.order('scheduled_date');
-
-		const { data: allTechs } = await admin
-			.from('users')
-			.select('id, name, working_days')
-			.eq('org_id', locals.user!.org_id)
-			.eq('active', true)
-			.order('name');
-
-		// Group by day → technician
-		weeklyCoverage = weekDays.map((date) => {
-			const dow = dayOfWeek(date);
-			const dayVisits = (weekVisitsAll ?? []).filter((v) => v.scheduled_date === date);
-
-			const techGroups = (allTechs ?? []).map((tech) => {
-				const worksThisDay = worksOnDay(tech.working_days, dow);
-				const visits = dayVisits.filter((v) => v.technician_id === tech.id);
-				const suburbs = [
-					...new Set(visits.map((v) => v.properties?.suburb).filter((s): s is string => !!s))
-				];
-				return {
-					techId: tech.id,
-					techName: tech.name,
-					worksThisDay,
-					conflictReason: visits.length > 0 ? dayOffReason(tech, dow) : null,
-					visits: visits.length,
-					suburbs
-				};
-			});
-
-			const unassigned = dayVisits.filter((v) => !v.technician_id).length;
-
-			return { date, dow, techGroups, unassigned };
-		});
-	}
-
-	// Technicians for reschedule selector (admin only)
-	let technicians: { id: string; name: string | null; working_days: number[] | null }[] = [];
-	if (isAdmin) {
-		const { data: techs } = await admin
-			.from('users')
-			.select('id, name, working_days')
-			.eq('org_id', locals.user!.org_id)
-			.eq('active', true)
-			.order('name');
-		technicians = techs ?? [];
-	}
+	// Weekly coverage: per day, each active technician's visit count and suburbs (admin only)
+	const technicians = activeTechs ?? [];
+	const weeklyCoverage: CoverageDay[] = isAdmin
+		? weekDays.map((date) => {
+				const dow = dayOfWeek(date);
+				const dayVisits = (weekVisitsAll ?? []).filter((v) => v.scheduled_date === date);
+				const techGroups = technicians.map((tech) => {
+					const visits = dayVisits.filter((v) => v.technician_id === tech.id);
+					const suburbs = [
+						...new Set(visits.map((v) => v.properties?.suburb).filter((s): s is string => !!s))
+					];
+					return {
+						techId: tech.id,
+						techName: tech.name,
+						worksThisDay: worksOnDay(tech.working_days, dow),
+						conflictReason: visits.length > 0 ? dayOffReason(tech, dow) : null,
+						visits: visits.length,
+						suburbs
+					};
+				});
+				const unassigned = dayVisits.filter((v) => !v.technician_id).length;
+				return { date, dow, techGroups, unassigned };
+			})
+		: [];
 
 	return {
-		visits,
-		backlog,
+		visits: (visitsRaw ?? []).map(withTechnicianName),
+		backlog: (backlogRaw ?? []).map(withTechnicianName),
 		selectedDate,
 		today,
 		weekDates,
