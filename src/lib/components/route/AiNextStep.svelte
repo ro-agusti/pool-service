@@ -81,6 +81,10 @@
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify(buildRequest())
 			});
+			if (res.status === 429) {
+				error = 'Too many requests. Try again in a few minutes.';
+				return;
+			}
 			if (!res.ok) throw new Error(`AI day request failed: ${res.status}`);
 			suggestion = (await res.json()) as AiDaySuggestion;
 		} catch {

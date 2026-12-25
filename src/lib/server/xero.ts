@@ -97,30 +97,91 @@ export async function fetchXeroCustomers(orgId: string): Promise<XeroCustomerCon
 	const auth = await getXeroToken(orgId);
 	if (!auth) return null;
 
+	const { ok, data } = await xeroRequest<{ Contacts?: XeroContactPayload[] }>(
+		auth,
+		'/Contacts?where=IsCustomer%3D%3Dtrue&summaryOnly=false'
+	);
+	if (!ok) return null;
+	return (data?.Contacts ?? []).map((c) => ({
+		xeroId: c.ContactID,
+		name: c.Name,
+		email: c.EmailAddress || null,
+		phone: c.Phones?.find((p) => p.PhoneType === 'MOBILE')?.PhoneNumber || null
+	}));
+}
+
+const XERO_API = 'https://api.xero.com/api.xro/2.0';
+
+export interface XeroResponse<T> {
+	ok: boolean;
+	/** HTTP status, or 0 when the request never got an answer. */
+	status: number;
+	/** Parsed JSON body, or null when it isn't JSON. */
+	data: T | null;
+}
+
+/** Calls the Xero accounting API (`path` like `/Contacts?…`) as JSON. Never throws. */
+export async function xeroRequest<T>(
+	auth: XeroAuth,
+	path: string,
+	options: { method?: 'GET' | 'PUT' | 'POST'; body?: unknown } = {}
+): Promise<XeroResponse<T>> {
+	const method = options.method ?? 'GET';
 	try {
-		const res = await fetch(
-			'https://api.xero.com/api.xro/2.0/Contacts?where=IsCustomer%3D%3Dtrue&summaryOnly=false',
-			{
-				headers: {
-					Authorization: `Bearer ${auth.token}`,
-					'Xero-tenant-id': auth.tenantId,
-					Accept: 'application/json'
-				}
-			}
-		);
-		if (!res.ok) {
-			console.error('Xero contacts request failed:', res.status);
-			return null;
+		const res = await fetch(`${XERO_API}${path}`, {
+			method,
+			headers: {
+				Authorization: `Bearer ${auth.token}`,
+				'Xero-tenant-id': auth.tenantId,
+				Accept: 'application/json',
+				...(options.body === undefined ? {} : { 'Content-Type': 'application/json' })
+			},
+			body: options.body === undefined ? undefined : JSON.stringify(options.body)
+		});
+		const text = await res.text();
+		if (!res.ok) console.error(`Xero ${method} ${path.split('?')[0]} →`, res.status, text);
+		try {
+			return { ok: res.ok, status: res.status, data: JSON.parse(text) as T };
+		} catch {
+			return { ok: false, status: res.status, data: null };
 		}
-		const data = (await res.json()) as { Contacts?: XeroContactPayload[] };
-		return (data.Contacts ?? []).map((c) => ({
-			xeroId: c.ContactID,
-			name: c.Name,
-			email: c.EmailAddress || null,
-			phone: c.Phones?.find((p) => p.PhoneType === 'MOBILE')?.PhoneNumber || null
-		}));
 	} catch (e) {
-		console.error('Xero contacts request failed:', e);
-		return null;
+		console.error(`Xero ${method} ${path.split('?')[0]} failed:`, e);
+		return { ok: false, status: 0, data: null };
 	}
+}
+
+/** A string literal for a Xero `where` filter, with quotes and backslashes escaped. */
+function whereString(value: string): string {
+	return `"${value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+}
+
+/**
+ * The Xero contact for a customer: the first match by email, then by name, else a new contact.
+ * Null when Xero fails at every step.
+ */
+export async function findOrCreateXeroContact(
+	auth: XeroAuth,
+	customer: { name: string; email: string | null }
+): Promise<string | null> {
+	type Contacts = { Contacts?: { ContactID: string }[] };
+	const filters = [
+		customer.email ? `EmailAddress==${whereString(customer.email)}` : null,
+		`Name==${whereString(customer.name)}`
+	];
+	for (const filter of filters) {
+		if (!filter) continue;
+		const { ok, data } = await xeroRequest<Contacts>(
+			auth,
+			`/Contacts?where=${encodeURIComponent(filter)}`
+		);
+		const id = ok ? data?.Contacts?.[0]?.ContactID : undefined;
+		if (id) return id;
+	}
+
+	const { ok, data } = await xeroRequest<Contacts>(auth, '/Contacts', {
+		method: 'PUT',
+		body: { Contacts: [{ Name: customer.name, EmailAddress: customer.email ?? undefined }] }
+	});
+	return (ok && data?.Contacts?.[0]?.ContactID) || null;
 }

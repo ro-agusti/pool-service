@@ -1,6 +1,7 @@
 <!-- A service plan: recurrence, day/time, technician, equipment, notes, with edit and delete for admins. -->
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import FormError from '$lib/components/FormError.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import { WEEKDAYS } from '$lib/constants';
 	import type { PoolEquipment } from '$lib/database';
@@ -24,6 +25,9 @@
 	}
 
 	let { plan, planHref, isAdmin }: Props = $props();
+
+	/** Set when the delete action fails. It posts to the edit page, so this page's `form` never sees it. */
+	let deleteError = $state<string | null>(null);
 
 	const equipment = $derived(
 		[
@@ -69,7 +73,23 @@
 				>
 					<Icon name="edit" size={14} />
 				</a>
-				<form method="POST" action="{planHref}/edit?/delete" use:enhance>
+				<form
+					method="POST"
+					action="{planHref}/edit?/delete"
+					use:enhance={() => {
+						deleteError = null;
+						return async ({ result, update }) => {
+							if (result.type === 'failure') {
+								deleteError =
+									(result.data?.error as string | undefined) ?? 'Could not delete the plan.';
+							} else if (result.type === 'error') {
+								deleteError = 'Could not delete the plan.';
+							} else {
+								await update();
+							}
+						};
+					}}
+				>
 					<button
 						type="submit"
 						aria-label="Delete plan"
@@ -81,4 +101,5 @@
 			{/if}
 		</div>
 	</div>
+	<FormError message={deleteError} class="mt-2" />
 </div>
