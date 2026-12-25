@@ -1,4 +1,4 @@
-<!-- A service plan: recurrence, day/time, technician, equipment, notes, with edit and delete. -->
+<!-- A service plan: recurrence, day/time, technician, equipment, notes, with edit and delete for admins. -->
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import Icon from '$lib/components/Icon.svelte';
@@ -19,9 +19,11 @@
 		};
 		/** `/customers/<id>/properties/<id>/plans/<id>` */
 		planHref: string;
+		/** Shows edit and delete. */
+		isAdmin: boolean;
 	}
 
-	let { plan, planHref }: Props = $props();
+	let { plan, planHref, isAdmin }: Props = $props();
 
 	const equipment = $derived(
 		[
@@ -59,22 +61,24 @@
 			>
 				{plan.active ? 'Active' : 'Inactive'}
 			</span>
-			<a
-				href="{planHref}/edit"
-				aria-label="Edit plan"
-				class="p-2 border border-border rounded-lg text-muted hover:text-text hover:bg-surface transition-colors"
-			>
-				<Icon name="edit" size={14} />
-			</a>
-			<form method="POST" action="{planHref}/edit?/delete" use:enhance>
-				<button
-					type="submit"
-					aria-label="Delete plan"
-					class="p-2 border border-border rounded-lg text-muted hover:text-danger hover:bg-red-50 transition-colors"
+			{#if isAdmin}
+				<a
+					href="{planHref}/edit"
+					aria-label="Edit plan"
+					class="p-2 border border-border rounded-lg text-muted hover:text-text hover:bg-surface transition-colors"
 				>
-					<Icon name="trash" size={14} />
-				</button>
-			</form>
+					<Icon name="edit" size={14} />
+				</a>
+				<form method="POST" action="{planHref}/edit?/delete" use:enhance>
+					<button
+						type="submit"
+						aria-label="Delete plan"
+						class="p-2 border border-border rounded-lg text-muted hover:text-danger hover:bg-red-50 transition-colors"
+					>
+						<Icon name="trash" size={14} />
+					</button>
+				</form>
+			{/if}
 		</div>
 	</div>
 </div>

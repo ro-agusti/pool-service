@@ -90,6 +90,33 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
+/** The invoice page URL, keeping the "back to customer" link and adding `extra` params. */
+function invoiceUrl(
+	visitId: string,
+	fromCustomer: FormDataEntryValue | null,
+	extra: Record<string, string> = {}
+): string {
+	const params = new URLSearchParams(extra);
+	if (typeof fromCustomer === 'string' && fromCustomer) {
+		params.set('from', 'customer');
+		params.set('customerId', fromCustomer);
+	}
+	const query = params.toString();
+	return `/visits/${visitId}/invoice${query ? `?${query}` : ''}`;
+}
+
+/** Next invoice number for the org: one more than the highest so far. */
+async function nextInvoiceNumber(orgId: string): Promise<number> {
+	const { data } = await admin
+		.from('invoices')
+		.select('invoice_number')
+		.eq('org_id', orgId)
+		.order('invoice_number', { ascending: false })
+		.limit(1)
+		.maybeSingle();
+	return (data?.invoice_number ?? 1000000) + 1;
+}
+
 /** Invoice lines from a checklist: one per completed service + one per chemical added. */
 function buildInvoiceLines(
 	checklist: Pick<Tables<'visit_checklists'>, 'tasks_completed' | 'chemicals_added'> | null,
@@ -122,15 +149,14 @@ function buildInvoiceLines(
 export const actions: Actions = {
 	create: async ({ params, locals, request }) => {
 		const form = await request.formData();
-		const fromCustomer = form.get('fromCustomer') as string | null;
-		const suffix = fromCustomer ? `?from=customer&customerId=${fromCustomer}` : '';
+		const back = invoiceUrl(params.id, form.get('fromCustomer'));
 
 		const { data: existing } = await admin
 			.from('invoices')
 			.select('id')
 			.eq('visit_id', params.id)
 			.maybeSingle();
-		if (existing) throw redirect(303, `/visits/${params.id}/invoice${suffix}`);
+		if (existing) throw redirect(303, back);
 
 		const { data: orgSettings } = await admin
 			.from('org_settings')
@@ -151,74 +177,45 @@ export const actions: Actions = {
 
 		const lines = buildInvoiceLines(checklist, products ?? []);
 
-		const { count } = await admin
-			.from('invoices')
-			.select('*', { count: 'exact', head: true })
-			.eq('org_id', locals.user!.org_id);
+		// The count of invoices repeated numbers after a deletion. Take max + 1 and retry if
+		// another invoice took the number first (needs a unique (org_id, invoice_number) index).
+		let insertError: { code: string } | null = null;
+		for (let attempt = 0; attempt < 3; attempt++) {
+			({ error: insertError } = await admin.from('invoices').insert({
+				org_id: locals.user!.org_id,
+				visit_id: params.id,
+				status: 'pending',
+				invoice_number: await nextInvoiceNumber(locals.user!.org_id),
+				org_snapshot: orgSettings ?? null,
+				lines_snapshot: lines
+			}));
+			if (insertError?.code !== '23505') break;
+		}
+		if (insertError) return fail(500, { error: 'Could not create the invoice. Please try again.' });
 
-		const invoice_number = 1000001 + (count ?? 0);
-
-		await admin.from('invoices').insert({
-			org_id: locals.user!.org_id,
-			visit_id: params.id,
-			status: 'pending',
-			invoice_number,
-			org_snapshot: orgSettings ?? null,
-			lines_snapshot: lines
-		});
-
-		throw redirect(303, `/visits/${params.id}/invoice${suffix}`);
+		throw redirect(303, back);
 	},
 
+	// Marks the invoice paid in ClearWave only. Recording the payment in Xero needs a bank
+	// account, so it's done in Xero by hand. (Setting the Xero invoice to AUTHORISED only
+	// approved it; it still showed as unpaid there.)
 	markPaid: async ({ params, locals, request }) => {
 		const form = await request.formData();
-		const fromCustomer = form.get('fromCustomer') as string | null;
-		const suffix = fromCustomer ? `?from=customer&customerId=${fromCustomer}` : '';
+		const back = invoiceUrl(params.id, form.get('fromCustomer'));
 
-		// Marcar como paid en ClearWave
-		const { data: invoice } = await admin
+		const { error: updateError } = await admin
 			.from('invoices')
 			.update({ status: 'paid', paid_at: new Date().toISOString() })
 			.eq('visit_id', params.id)
-			.select('id, xero_invoice_id')
-			.single();
+			.eq('org_id', locals.user!.org_id);
+		if (updateError) return fail(500, { error: 'Could not mark the invoice as paid.' });
 
-		// Si tiene xero_invoice_id, actualizar en Xero también
-		if (invoice?.xero_invoice_id) {
-			const auth = await getXeroToken(locals.user!.org_id);
-
-			if (auth) {
-				const res = await fetch(
-					`https://api.xero.com/api.xro/2.0/Invoices/${invoice.xero_invoice_id}`,
-					{
-						method: 'POST',
-						headers: {
-							Authorization: `Bearer ${auth.token}`,
-							'Xero-tenant-id': auth.tenantId,
-							'Content-Type': 'application/json',
-							Accept: 'application/json'
-						},
-						body: JSON.stringify({
-							Invoices: [
-								{
-									InvoiceID: invoice.xero_invoice_id,
-									Status: 'AUTHORISED'
-								}
-							]
-						})
-					}
-				);
-				const text = await res.text();
-				console.log('Xero markPaid →', res.status, text.slice(0, 200));
-			}
-		}
-
-		throw redirect(303, `/visits/${params.id}/invoice${suffix}`);
+		throw redirect(303, back);
 	},
 
 	syncXero: async ({ params, locals, request }) => {
 		const form = await request.formData();
-		const fromCustomer = form.get('fromCustomer') as string | null;
+		const fromCustomer = form.get('fromCustomer');
 
 		// 1. Get invoice + lines
 		const { data: invoice } = await admin
@@ -363,7 +360,6 @@ export const actions: Actions = {
 			.update({ xero_invoice_id: xeroInvoiceId, xero_synced_at: new Date().toISOString() })
 			.eq('id', invoice.id);
 
-		const suffix = fromCustomer ? `?from=customer&customerId=${fromCustomer}` : '';
-		throw redirect(303, `/visits/${params.id}/invoice${suffix}?xeroSuccess=1`);
+		throw redirect(303, invoiceUrl(params.id, fromCustomer, { xeroSuccess: '1' }));
 	}
 };

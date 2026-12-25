@@ -35,23 +35,28 @@ Deno.serve(async (req) => {
 
 	for (const plan of plans) {
 		try {
+			// The plan's latest visit in any status: a completed or skipped last visit still
+			// marks where the schedule has reached.
 			const { data: lastVisit } = await admin
 				.from('visits')
 				.select('scheduled_date')
 				.eq('service_plan_id', plan.id)
-				.eq('status', 'pending')
 				.order('scheduled_date', { ascending: false })
 				.limit(1)
 				.maybeSingle();
 
-			const lastDate = lastVisit?.scheduled_date ?? todayStr;
-
-			if (lastDate >= horizon) {
+			if (lastVisit && lastVisit.scheduled_date >= horizon) {
 				skipped++;
 				continue;
 			}
 
-			const generateFrom = lastDate > todayStr ? lastDate : todayStr;
+			// Continue one interval after the last visit (never on its own date, which would
+			// duplicate it), and never before the plan starts.
+			const nextDate = lastVisit
+				? toStr(...addDays(...parseDate(lastVisit.scheduled_date), intervalDays(plan.recurrence)))
+				: todayStr;
+			const generateFrom =
+				plan.start_date && plan.start_date > nextDate ? plan.start_date : nextDate;
 			const visits = buildVisits(plan, generateFrom, horizon, todayStr);
 
 			if (visits.length > 0) {
@@ -107,6 +112,16 @@ function addDays(y: number, m: number, d: number, days: number): [number, number
 	return [y, m, d];
 }
 
+/** Days between visits. Keep in sync with INTERVAL_DAYS in src/lib/server/visits.ts. */
+function intervalDays(recurrence: string): number {
+	return recurrence === 'weekly' ? 7 : recurrence === 'fortnightly' ? 14 : 28;
+}
+
+function parseDate(date: string): [number, number, number] {
+	const [y, m, d] = date.split('-').map(Number);
+	return [y, m, d];
+}
+
 function toStr(y: number, m: number, d: number): string {
 	return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 }
@@ -139,8 +154,7 @@ function buildVisits(
 	until: string,
 	today: string
 ) {
-	const intervalDays =
-		plan.recurrence === 'weekly' ? 7 : plan.recurrence === 'fortnightly' ? 14 : 28;
+	const interval = intervalDays(plan.recurrence);
 	const effectiveEnd = plan.end_date && plan.end_date < until ? plan.end_date : until;
 
 	const [ty, tm, td] = today.split('-').map(Number);
@@ -167,7 +181,7 @@ function buildVisits(
 			scheduled_time: plan.preferred_time,
 			status: 'pending'
 		});
-		[cy, cm, cd] = addDays(cy, cm, cd, intervalDays);
+		[cy, cm, cd] = addDays(cy, cm, cd, interval);
 	}
 
 	return visits;

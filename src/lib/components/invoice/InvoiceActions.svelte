@@ -114,6 +114,9 @@
 				>
 					Mark as paid
 				</button>
+				{#if invoice.xero_invoice_id}
+					<p class="text-xs text-muted mt-1">Only updates ClearWave: record the payment in Xero.</p>
+				{/if}
 			</form>
 		{/if}
 	</div>

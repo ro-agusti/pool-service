@@ -25,13 +25,15 @@ export interface VisitSnapshot {
 interface Actor {
 	id: string;
 	org_id: string;
+	role: string;
 }
 
 /**
  * Applies `changes` to the given visits of the actor's org and writes one
  * visit_logs row per visit with the real previous status/date.
- * Ids that don't exist or belong to another org are ignored.
- * Returns the ids that were updated.
+ * Ids that don't exist or belong to another org are ignored, and so are visits not
+ * assigned to the actor when the actor isn't an admin. Only admins can change the
+ * technician. Returns the ids that were updated.
  */
 export async function updateVisits(
 	actor: Actor,
@@ -40,12 +42,19 @@ export async function updateVisits(
 	reason?: string | ((before: VisitSnapshot) => string)
 ): Promise<string[]> {
 	if (visitIds.length === 0) return [];
+	const isAdmin = actor.role === 'admin';
+	if (!isAdmin && changes.technicianId !== undefined && changes.technicianId !== actor.id) {
+		return [];
+	}
 
-	const { data: before, error: readError } = await supabaseAdmin
+	const query = supabaseAdmin
 		.from('visits')
 		.select('id, status, scheduled_date, technician_id')
 		.eq('org_id', actor.org_id)
 		.in('id', visitIds);
+	const { data: before, error: readError } = await (isAdmin
+		? query
+		: query.eq('technician_id', actor.id));
 	if (readError) error(500, 'Could not load visits');
 	if (!before?.length) return [];
 
