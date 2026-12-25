@@ -6,6 +6,16 @@ import { getXeroToken } from '$lib/server/xero';
 
 // ── Load ──────────────────────────────────────────────────────────────────────
 
+/** Xero contact ids already linked to a customer of the org (regardless of any search). */
+async function linkedXeroIds(orgId: string): Promise<Set<string>> {
+	const { data } = await admin
+		.from('customers')
+		.select('xero_contact_id')
+		.eq('org_id', orgId)
+		.not('xero_contact_id', 'is', null);
+	return new Set((data ?? []).flatMap((c) => (c.xero_contact_id ? [c.xero_contact_id] : [])));
+}
+
 /** The fields we read from Xero's GET /Contacts response. */
 interface XeroContact {
 	ContactID: string;
@@ -74,8 +84,9 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 				const data = await res.json();
 				const xeroContacts: XeroContact[] = data.Contacts ?? [];
 
-				// Get all xero_contact_ids already linked in ClearWave
-				const linkedIds = new Set(customers.map((c) => c.xero_contact_id).filter(Boolean));
+				// Compare against every linked customer, not just the ones matching the search:
+				// otherwise a search makes every other Xero contact look new.
+				const linkedIds = await linkedXeroIds(locals.user!.org_id);
 
 				// Find contacts in Xero not yet in ClearWave
 				newXeroContacts = xeroContacts
@@ -115,17 +126,23 @@ export const actions: Actions = {
 		const emails = JSON.parse(emailsRaw) as Record<string, string | null>;
 		const phones = JSON.parse(phonesRaw) as Record<string, string | null>;
 
-		const rows = selected.map((xeroId) => ({
-			org_id: locals.user!.org_id,
-			name: names[xeroId] ?? 'Unknown',
-			email: emails[xeroId] ?? null,
-			phone: phones[xeroId] ?? null,
-			xero_contact_id: xeroId
-		}));
+		// Skip contacts linked since the page loaded (or submitted twice).
+		const linked = await linkedXeroIds(locals.user!.org_id);
+		const rows = [...new Set(selected)]
+			.filter((id) => !linked.has(id))
+			.map((xeroId) => ({
+				org_id: locals.user!.org_id,
+				name: names[xeroId] ?? 'Unknown',
+				email: emails[xeroId] ?? null,
+				phone: phones[xeroId] ?? null,
+				xero_contact_id: xeroId
+			}));
 
-		const { error } = await admin.from('customers').insert(rows);
-		if (error) return fail(500, { error: 'Could not import contacts' });
+		if (rows.length > 0) {
+			const { error } = await admin.from('customers').insert(rows);
+			if (error) return fail(500, { error: 'Could not import contacts' });
+		}
 
-		return { imported: selected.length };
+		return { imported: rows.length };
 	}
 };
