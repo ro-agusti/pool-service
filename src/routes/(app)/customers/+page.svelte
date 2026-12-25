@@ -1,8 +1,12 @@
 <script lang="ts">
+	import { enhance } from '$app/forms';
 	import { goto } from '$app/navigation';
 	import type { ActionData, PageData } from './$types';
 	import { page } from '$app/state';
+	import FormError from '$lib/components/FormError.svelte';
 	import Icon from '$lib/components/Icon.svelte';
+	import Spinner from '$lib/components/Spinner.svelte';
+	import XeroMark from '$lib/components/XeroMark.svelte';
 	import CustomerRow from '$lib/components/customers/CustomerRow.svelte';
 	import XeroImportBanner from '$lib/components/customers/XeroImportBanner.svelte';
 
@@ -14,10 +18,10 @@
 	let search = $state(data.search);
 	let debounce: ReturnType<typeof setTimeout>;
 
+	// Xero is only checked when the admin asks: it's too slow to run on every load.
+	let checkingXero = $state(false);
 	let bannerDismissed = $state(false);
-	let showXeroBanner = $derived(
-		isAdmin && !bannerDismissed && !form?.imported && data.newXeroContacts.length > 0
-	);
+	let newXeroContacts = $derived(form && 'newXeroContacts' in form ? form.newXeroContacts : null);
 
 	function onSearch(e: Event) {
 		search = (e.target as HTMLInputElement).value;
@@ -44,6 +48,29 @@
 				>
 					<Icon name="map" />
 				</a>
+				{#if data.xeroConnected}
+					<form
+						method="POST"
+						action="?/checkXero"
+						use:enhance={() => {
+							checkingXero = true;
+							bannerDismissed = false;
+							return async ({ update }) => {
+								await update({ reset: false });
+								checkingXero = false;
+							};
+						}}
+					>
+						<button
+							type="submit"
+							disabled={checkingXero}
+							class="flex items-center gap-2 px-3 py-2 border border-border rounded-lg text-sm text-muted hover:text-text hover:bg-surface transition-colors disabled:opacity-50"
+						>
+							{#if checkingXero}<Spinner size={14} />{:else}<XeroMark />{/if}
+							<span class="hidden sm:inline">Check Xero</span>
+						</button>
+					</form>
+				{/if}
 				<a
 					href="/customers/new"
 					class="px-4 py-2 bg-primary text-white text-sm font-medium rounded-lg hover:bg-primary-dark transition-colors"
@@ -54,11 +81,23 @@
 		{/if}
 	</div>
 
-	{#if showXeroBanner}
-		<XeroImportBanner contacts={data.newXeroContacts} ondismiss={() => (bannerDismissed = true)} />
+	<FormError
+		message={form && 'xeroError' in form
+			? form.xeroError
+			: form && 'error' in form
+				? form.error
+				: null}
+	/>
+
+	{#if newXeroContacts && !bannerDismissed}
+		{#if newXeroContacts.length > 0}
+			<XeroImportBanner contacts={newXeroContacts} ondismiss={() => (bannerDismissed = true)} />
+		{:else}
+			<p class="mb-4 text-sm text-muted">No new contacts in Xero: every Xero customer is linked.</p>
+		{/if}
 	{/if}
 
-	{#if form?.imported}
+	{#if form && 'imported' in form && form.imported}
 		<div
 			class="mb-4 flex items-center gap-2 rounded-lg bg-green-50 border border-green-200 px-4 py-3 text-sm text-green-700"
 		>

@@ -72,3 +72,55 @@ export async function getXeroToken(orgId: string): Promise<XeroAuth | null> {
 
 	return { token: tokens.access_token, tenantId: data.tenant_id };
 }
+
+/** The fields read from Xero's GET /Contacts response. */
+interface XeroContactPayload {
+	ContactID: string;
+	Name: string;
+	EmailAddress?: string;
+	Phones?: { PhoneType: string; PhoneNumber?: string }[];
+}
+
+export interface XeroCustomerContact {
+	xeroId: string;
+	name: string;
+	email: string | null;
+	/** The mobile number, if Xero has one. */
+	phone: string | null;
+}
+
+/**
+ * The org's Xero contacts marked as customers. Null when Xero isn't connected or the request
+ * fails. Slow (one request to Xero), so call it on demand, not in a page load.
+ */
+export async function fetchXeroCustomers(orgId: string): Promise<XeroCustomerContact[] | null> {
+	const auth = await getXeroToken(orgId);
+	if (!auth) return null;
+
+	try {
+		const res = await fetch(
+			'https://api.xero.com/api.xro/2.0/Contacts?where=IsCustomer%3D%3Dtrue&summaryOnly=false',
+			{
+				headers: {
+					Authorization: `Bearer ${auth.token}`,
+					'Xero-tenant-id': auth.tenantId,
+					Accept: 'application/json'
+				}
+			}
+		);
+		if (!res.ok) {
+			console.error('Xero contacts request failed:', res.status);
+			return null;
+		}
+		const data = (await res.json()) as { Contacts?: XeroContactPayload[] };
+		return (data.Contacts ?? []).map((c) => ({
+			xeroId: c.ContactID,
+			name: c.Name,
+			email: c.EmailAddress || null,
+			phone: c.Phones?.find((p) => p.PhoneType === 'MOBILE')?.PhoneNumber || null
+		}));
+	} catch (e) {
+		console.error('Xero contacts request failed:', e);
+		return null;
+	}
+}

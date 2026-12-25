@@ -18,7 +18,7 @@ const ADMIN_ONLY = [
 
 /** Form actions that only admins may call, on pages technicians can otherwise use. */
 const ADMIN_ONLY_ACTIONS: Record<string, string[]> = {
-	'/(app)/customers': ['importXeroContacts'],
+	'/(app)/customers': ['checkXero', 'importXeroContacts'],
 	'/(app)/customers/[id]': ['deleteProperty', 'deleteCustomer'],
 	'/(app)/visits': ['rescheduleVisit']
 };
