@@ -1,6 +1,7 @@
 import type { PageServerLoad } from './$types';
 import { redirect } from '@sveltejs/kit';
 import { supabaseAdmin as admin } from '$lib/server/supabase-admin';
+import { technicianNames } from '$lib/server/technicians';
 import { todayISO, weekOf } from '$lib/utils/dates';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
@@ -28,14 +29,11 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const visits = (visitsRaw ?? []).filter((v) => v.properties?.lat && v.properties?.lng);
 
 	// Get all technician names
-	const technicianIds = [...new Set(visits.map((v) => v.technician_id).filter(Boolean))];
-	let technicians: { id: string; name: string | null }[] = [];
-	if (technicianIds.length > 0) {
-		const { data: techs } = await admin.from('users').select('id, name').in('id', technicianIds);
-		technicians = techs ?? [];
-	}
-
-	const technicianMap = Object.fromEntries(technicians.map((t) => [t.id, t.name]));
+	const technicianMap = await technicianNames(
+		locals.user!.org_id,
+		visits.map((v) => v.technician_id)
+	);
+	const technicians = Object.entries(technicianMap).map(([id, name]) => ({ id, name }));
 
 	const visitsWithTech = visits.map((v) => ({
 		...v,

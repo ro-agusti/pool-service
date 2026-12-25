@@ -2,6 +2,7 @@ import type { PageServerLoad, Actions } from './$types';
 import { PUBLIC_GOOGLE_MAPS_KEY } from '$env/static/public';
 import { error, redirect } from '@sveltejs/kit';
 import { supabaseAdmin as admin } from '$lib/server/supabase-admin';
+import { technicianNames } from '$lib/server/technicians';
 import type { Tables } from '$lib/database';
 import { nowMinutes, todayISO, weekOf } from '$lib/utils/dates';
 
@@ -43,12 +44,10 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const { data: result } = await visitsQuery.eq('technician_id', locals.user!.id);
 	const visitsRaw = result ?? [];
 
-	const technicianIds = [...new Set(visitsRaw.map((v) => v.technician_id).filter(Boolean))];
-	let technicianMap: Record<string, string | null> = {};
-	if (technicianIds.length > 0) {
-		const { data: techs } = await admin.from('users').select('id, name').in('id', technicianIds);
-		technicianMap = Object.fromEntries((techs ?? []).map((t) => [t.id, t.name]));
-	}
+	const technicianMap = await technicianNames(
+		locals.user!.org_id,
+		visitsRaw.map((v) => v.technician_id)
+	);
 
 	const visits = visitsRaw.map((v) => ({
 		...v,

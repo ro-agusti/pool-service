@@ -3,6 +3,7 @@ import { fail, redirect } from '@sveltejs/kit';
 import { belongsToOrg } from '$lib/server/guards';
 import { updateVisit } from '$lib/server/visits';
 import { supabaseAdmin as admin } from '$lib/server/supabase-admin';
+import { technicianNames } from '$lib/server/technicians';
 import { todayISO, weekOf, monthRange, dayOfWeek } from '$lib/utils/dates';
 import { dayOffReason, worksOnDay } from '$lib/utils/availability';
 import type { CoverageDay } from '$lib/types/visits';
@@ -115,17 +116,10 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const technicianMap: Record<string, string | null> = Object.fromEntries(
 		(activeTechs ?? []).map((t) => [t.id, t.name])
 	);
-	const missingIds = [
-		...new Set([...(visitsRaw ?? []), ...(backlogRaw ?? [])].map((v) => v.technician_id))
-	].filter((id) => id && !(id in technicianMap));
-	if (missingIds.length > 0) {
-		const { data: techs } = await admin
-			.from('users')
-			.select('id, name')
-			.eq('org_id', user.org_id)
-			.in('id', missingIds);
-		for (const t of techs ?? []) technicianMap[t.id] = t.name;
-	}
+	const missingIds = [...(visitsRaw ?? []), ...(backlogRaw ?? [])]
+		.map((v) => v.technician_id)
+		.filter((id) => id && !(id in technicianMap));
+	Object.assign(technicianMap, await technicianNames(user.org_id, missingIds));
 	const withTechnicianName = <T extends { technician_id: string }>(v: T) => ({
 		...v,
 		technician_name: technicianMap[v.technician_id] ?? null

@@ -2,6 +2,7 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import type { QueryData } from '@supabase/supabase-js';
 import type { Actions, PageServerLoad } from './$types';
 import { supabaseAdmin as admin } from '$lib/server/supabase-admin';
+import { technicianNames } from '$lib/server/technicians';
 
 export const load: PageServerLoad = async ({ locals, params }) => {
 	const { data: customer } = await locals.supabase
@@ -48,14 +49,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 				.filter(Boolean)
 		)
 	];
-	let techMap: Record<string, string | null> = {};
-	if (activeTechIds.length > 0) {
-		const { data: techs } = await admin
-			.from('users')
-			.select('id, name')
-			.in('id', activeTechIds as string[]);
-		techMap = Object.fromEntries((techs ?? []).map((t) => [t.id, t.name]));
-	}
+	const techMap = await technicianNames(locals.user!.org_id, activeTechIds);
 
 	const propertiesWithPlan = properties.map((p) => {
 		const activePlan = (p.service_plans ?? []).find((sp) => sp.active) ?? null;
