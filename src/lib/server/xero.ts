@@ -1,6 +1,9 @@
 import { XERO_CLIENT_ID, XERO_CLIENT_SECRET } from '$env/static/private';
 import { supabaseAdmin } from './supabase-admin';
 
+/** Cookie holding the OAuth `state` from /api/xero/connect until Xero redirects to the callback. */
+export const XERO_STATE_COOKIE = 'xero_oauth_state';
+
 export interface XeroAuth {
 	token: string;
 	tenantId: string;
