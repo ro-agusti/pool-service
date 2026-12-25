@@ -3,7 +3,7 @@ import { PUBLIC_GOOGLE_MAPS_KEY } from '$env/static/public';
 import { redirect } from '@sveltejs/kit';
 import { supabaseAdmin as admin } from '$lib/server/supabase-admin';
 import type { Tables } from '$lib/database';
-import { todayISO, weekOf } from '$lib/utils/dates';
+import { nowMinutes, todayISO, weekOf } from '$lib/utils/dates';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	const today = todayISO();
@@ -190,12 +190,15 @@ export const actions: Actions = {
 				...optimizedOrder.map((i: number) => intermediateVisits[i])
 			].filter(Boolean);
 
-			const now = new Date();
-			let currentMins = now.getHours() * 60 + now.getMinutes();
+			// The server's clock is usually UTC: ETAs must start from Sydney's time.
+			let currentMins = nowMinutes();
 
+			// legs[0] runs from the origin to the first intermediate. Without an origin the first
+			// visit is the starting point, so it has no leg and visit i arrives via legs[i - 1].
 			const routeVisitsData = reordered.map((v, i) => {
-				const durStr = legs[i]?.duration ?? '0s';
-				const distMeters = legs[i]?.distanceMeters ?? 0;
+				const leg = hasOrigin ? legs[i] : legs[i - 1];
+				const durStr = leg?.duration ?? '0s';
+				const distMeters = leg?.distanceMeters ?? 0;
 				const travelSecs = parseInt(durStr.replace('s', ''));
 				const travelMins = Math.round(travelSecs / 60);
 				currentMins += travelMins;

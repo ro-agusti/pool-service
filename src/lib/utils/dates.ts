@@ -10,6 +10,18 @@ export function todayISO(): string {
 	return new Date().toLocaleDateString('en-CA', { timeZone: TIMEZONE });
 }
 
+/** Minutes since midnight right now in the business timezone (0 … 1439). */
+export function nowMinutes(): number {
+	const parts = new Intl.DateTimeFormat('en-AU', {
+		timeZone: TIMEZONE,
+		hour: 'numeric',
+		minute: 'numeric',
+		hourCycle: 'h23'
+	}).formatToParts(new Date());
+	const part = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0);
+	return part('hour') * 60 + part('minute');
+}
+
 /** Builds 'YYYY-MM-DD' from numeric parts (month is 1-12). */
 export function toISODate(year: number, month: number, day: number): string {
 	return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
