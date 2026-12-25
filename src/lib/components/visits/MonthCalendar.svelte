@@ -1,4 +1,3 @@
-<!-- Month grid (Mon-first) with up to 4 dots per day (green = completed) and a legend. -->
 <script lang="ts">
 	import Icon from '$lib/components/Icon.svelte';
 	import { WEEKDAYS_SHORT } from '$lib/constants';
@@ -6,20 +5,16 @@
 	import { formatDate } from '$lib/utils/format';
 
 	interface Props {
-		/** month is 1-12. */
 		monthYear: { year: number; month: number };
-		/** Visit counts per 'YYYY-MM-DD'. */
 		monthMap: Record<string, { total: number; completed: number }>;
 		selectedDate: string;
 		today: string;
 		onselect: (date: string) => void;
-		/** -1 = previous month, 1 = next month. */
 		onchangemonth: (offset: number) => void;
 	}
 
 	let { monthYear, monthMap, selectedDate, today, onselect, onchangemonth }: Props = $props();
 
-	/** Dates of the month padded with nulls to whole Mon → Sun weeks. */
 	const cells = $derived.by(() => {
 		const { year, month } = monthYear;
 		const result: (string | null)[] = Array(dayOfWeek(toISODate(year, month, 1))).fill(null);

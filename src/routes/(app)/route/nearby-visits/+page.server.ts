@@ -9,7 +9,6 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const selectedDate = url.searchParams.get('date') ?? today;
 	const radiusKm = 20;
 
-	// Visitas del día seleccionado (grises en el mapa)
 	const { data: todayVisits } = await locals.supabase
 		.from('visits')
 		.select(
@@ -30,7 +29,6 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		lat && lng ? [{ lat, lng }] : []
 	);
 
-	// Centroide de las visitas del día
 	let centerLat: number | null = null;
 	let centerLng: number | null = null;
 
@@ -39,7 +37,6 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		centerLng = todayCoords.reduce((s, c) => s + c.lng, 0) / todayCoords.length;
 	}
 
-	// Visitas de los próximos 3 días
 	const futureDates = [1, 2, 3].map((i) => addDays(selectedDate, i));
 
 	const { data: futureVisits } = await locals.supabase
@@ -54,7 +51,6 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		.eq('technician_id', locals.user!.id)
 		.eq('status', 'pending');
 
-	// Filtrar por radio si hay centroide
 	const nearbyVisits = (futureVisits ?? [])
 		.flatMap((v) => {
 			const { lat, lng } = v.properties;

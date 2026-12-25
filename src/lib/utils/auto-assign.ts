@@ -1,7 +1,3 @@
-// Auto-assign zones: suggests a technician for each property with an active plan, balancing
-// load first and then distance from the technician's home, among technicians who work on the
-// plan's day. Safe to import from both server and browser code.
-
 import { worksOnDay } from './availability';
 import { kmBetween } from './geo';
 
@@ -24,21 +20,15 @@ export interface Assignment {
 	planId: string;
 	propertyId: string;
 	technicianId: string;
-	/** The plan's technician, or null if unassigned / not among the candidates. */
 	currentTechId: string | null;
 	distKm: number;
 	reason: string;
 }
 
-/** Whether applying `a` changes the plan's technician. */
 export function isChange(a: Assignment): boolean {
 	return a.currentTechId === null || a.technicianId !== a.currentTechId;
 }
 
-/**
- * One suggestion per property that has an active plan and coordinates. Only technicians with a
- * home location take part. Properties with the fewest eligible technicians are placed first.
- */
 export function computeAssignments(
 	properties: readonly AutoAssignProperty[],
 	technicians: readonly AutoAssignTechnician[]

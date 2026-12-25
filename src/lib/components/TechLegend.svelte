@@ -1,13 +1,10 @@
-<!-- Colour legend of technicians on a map (colours from `techColorMap`). -->
 <script lang="ts">
 	import { techColorMap } from '$lib/constants';
 	import { formatWorkingDays } from '$lib/utils/availability';
 
 	interface Props {
 		technicians: { id: string; name: string | null; working_days?: number[] | null }[];
-		/** Show each technician's working days. */
 		showDays?: boolean;
-		/** Add an "Unassigned" entry. */
 		showUnassigned?: boolean;
 	}
 

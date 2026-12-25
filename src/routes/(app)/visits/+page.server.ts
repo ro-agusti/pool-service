@@ -19,11 +19,9 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const [sy, sm] = selectedDate.split('-').map(Number);
 	const { start: monthStart, end: monthEnd } = monthRange(sy, sm);
 
-	/** Technicians only see their own visits; admins see the whole org (via RLS). */
 	const visitsOf = <Q extends { eq: (column: 'technician_id', value: string) => Q }>(query: Q) =>
 		isAdmin ? query : query.eq('technician_id', user.id);
 
-	// None of these depend on each other, so they run in parallel.
 	const [
 		{ data: weekVisits },
 		{ data: monthVisits },
@@ -32,7 +30,6 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		{ data: weekVisitsAll },
 		{ data: activeTechs }
 	] = await Promise.all([
-		// Week strip
 		visitsOf(
 			locals.supabase
 				.from('visits')
@@ -40,7 +37,6 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 				.gte('scheduled_date', weekDays[0])
 				.lte('scheduled_date', weekDays[6])
 		),
-		// Month calendar dots
 		visitsOf(
 			locals.supabase
 				.from('visits')
@@ -48,7 +44,6 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 				.gte('scheduled_date', monthStart)
 				.lte('scheduled_date', monthEnd)
 		),
-		// The selected day's visits
 		visitsOf(
 			locals.supabase
 				.from('visits')
@@ -66,7 +61,6 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 				.eq('scheduled_date', selectedDate)
 				.order('scheduled_time')
 		),
-		// Backlog
 		visitsOf(
 			locals.supabase
 				.from('visits')
@@ -80,7 +74,6 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 				.lt('scheduled_date', today)
 				.order('scheduled_date')
 		),
-		// Weekly coverage (admin only)
 		isAdmin
 			? admin
 					.from('visits')
@@ -90,7 +83,6 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 					.lte('scheduled_date', weekDays[6])
 					.in('status', ['pending', 'in_progress', 'completed'])
 			: { data: [] },
-		// Active technicians: coverage rows and the reschedule selector (admin only)
 		isAdmin
 			? admin
 					.from('users')
@@ -111,8 +103,6 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		if (v.status === 'completed') monthMap[v.scheduled_date].completed++;
 	}
 
-	// Technician names for the day's visits and the backlog. Active ones are already loaded for
-	// admins; only the rest (e.g. deactivated technicians) need a lookup.
 	const technicianMap: Record<string, string | null> = Object.fromEntries(
 		(activeTechs ?? []).map((t) => [t.id, t.name])
 	);
@@ -125,7 +115,6 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		technician_name: technicianMap[v.technician_id] ?? null
 	});
 
-	// Weekly coverage: per day, each active technician's visit count and suburbs (admin only)
 	const technicians = activeTechs ?? [];
 	const weeklyCoverage: CoverageDay[] = isAdmin
 		? weekDays.map((date) => {
@@ -184,7 +173,6 @@ export const actions: Actions = {
 		if (!(await belongsToOrg('users', newTechId, locals.user!.org_id)))
 			return fail(400, { error: 'Invalid technician' });
 
-		// A skipped visit (e.g. from the backlog) that gets a new date is pending again.
 		const { data: current } = await admin
 			.from('visits')
 			.select('status')

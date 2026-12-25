@@ -1,11 +1,9 @@
-<!-- Landing hero: headline, CTAs, three app screenshots and the proof strip. -->
 <script lang="ts">
 	import invoiceImg from '$lib/assets/landing/invoice.png';
 	import routeImg from '$lib/assets/landing/route.png';
 	import visitsImg from '$lib/assets/landing/visits.png';
 </script>
 
-<!-- HERO -->
 <div class="text-center px-6 pt-20 pb-0 max-w-3xl mx-auto w-full">
 	<div
 		class="inline-flex items-center gap-1.5 bg-sky-100 text-sky-700 px-4 py-1.5 rounded-full text-xs font-semibold mb-6"
@@ -33,7 +31,6 @@
 	</div>
 </div>
 
-<!-- HERO SCREENSHOTS -->
 <div
 	class="flex justify-center items-end gap-5 px-6 bg-gradient-to-b from-white to-slate-100 overflow-hidden"
 >
@@ -54,7 +51,6 @@
 	</div>
 </div>
 
-<!-- PROOF STRIP -->
 <div class="bg-primary text-white text-center py-4 text-sm font-medium">
 	Designed for the Sunshine Coast &amp; beyond &nbsp;·&nbsp;
 	<span class="opacity-80">No lock-in contracts &nbsp;·&nbsp; Set up in 5 minutes</span>

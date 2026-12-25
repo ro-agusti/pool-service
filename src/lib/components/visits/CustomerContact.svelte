@@ -1,4 +1,3 @@
-<!-- Tap-to-call / tap-to-email rows for a customer. Renders nothing without phone or email. -->
 <script lang="ts">
 	import Icon from '$lib/components/Icon.svelte';
 

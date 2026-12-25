@@ -1,7 +1,3 @@
-<!--
-	Visit photos: uploads to the `visit-photos` bucket under `<visitId>/` and submits `photos`
-	(JSON array of public URLs).
--->
 <script lang="ts">
 	import Spinner from '$lib/components/Spinner.svelte';
 	import Icon from '$lib/components/Icon.svelte';
@@ -9,7 +5,6 @@
 
 	let { visitId, initialPhotos }: { visitId: string; initialPhotos: string[] } = $props();
 
-	// Initial value only; the uploader owns the list afterwards.
 	// svelte-ignore state_referenced_locally
 	let photos = $state<string[]>(initialPhotos);
 	let uploading = $state(false);

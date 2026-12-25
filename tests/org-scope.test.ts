@@ -1,30 +1,99 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ALLOW_MARKER, findUnscopedQueries } from './org-scope';
+import { findUnscopedQueries } from './org-scope';
 
 const ROOT = join(import.meta.dirname, '..');
 
-/** Server-side source files: the only place `supabaseAdmin` can be imported. */
+interface Allowed {
+	file: string;
+	chain: string;
+	reason: string;
+}
+
+const ROUTE = 'src/routes/(app)/route/+page.server.ts';
+const REGISTER = 'src/routes/(auth)/register/+page.server.ts';
+
+const ALLOWED: Allowed[] = [
+	{
+		file: 'src/lib/server/visits.ts',
+		chain: "from('visits').insert(visits)",
+		reason: 'every row carries plan.orgId'
+	},
+	{
+		file: 'src/routes/(app)/customers/+page.server.ts',
+		chain: "from('customers').insert(rows)",
+		reason: 'every row carries locals.user.org_id'
+	},
+	{
+		file: ROUTE,
+		chain: ".eq('route_id', route.id) .order('position')",
+		reason: "route is the signed-in user's own"
+	},
+	{
+		file: ROUTE,
+		chain: ".eq('technician_id', user.id)",
+		reason: 'saveRoute only receives locals.user'
+	},
+	{
+		file: ROUTE,
+		chain: ".delete() .eq('route_id', existing.id)",
+		reason: "existing is the user's own route"
+	},
+	{
+		file: ROUTE,
+		chain: "from('routes').delete().eq('id', existing.id)",
+		reason: "existing is the user's own route"
+	},
+	{
+		file: ROUTE,
+		chain: '.insert(routeVisits.map(',
+		reason: 'route was just inserted with user.org_id'
+	},
+	{
+		file: REGISTER,
+		chain: "from('organizations').delete().eq('id', orgId)",
+		reason: 'rolls back the organization this sign-up created'
+	},
+	{
+		file: REGISTER,
+		chain: '.insert({ name, email, slug })',
+		reason: 'creates the organization; there is no org_id yet'
+	}
+];
+
 function sourceFiles(): string[] {
 	return readdirSync(join(ROOT, 'src'), { recursive: true, encoding: 'utf8' })
 		.filter((f) => /\.(ts|js)$/.test(f) && !f.endsWith('.d.ts') && !f.endsWith('database.types.ts'))
 		.map((f) => join('src', f));
 }
 
+const unscoped = sourceFiles().flatMap((file) =>
+	findUnscopedQueries(readFileSync(join(ROOT, file), 'utf8')).map((q) => ({ file, ...q }))
+);
+
+const allowedFor = (q: { file: string; chain: string }) =>
+	ALLOWED.find((a) => a.file === q.file && q.chain.includes(a.chain));
+
 describe('service-role queries are scoped to the organization', () => {
 	it('every supabaseAdmin query filters on org_id, a route param or the signed-in user', () => {
-		const problems = sourceFiles().flatMap((file) =>
-			findUnscopedQueries(readFileSync(join(ROOT, file), 'utf8')).map(
-				(q) => `${file}:${q.line}  ${q.table}: ${q.chain}`
-			)
-		);
+		const problems = unscoped
+			.filter((q) => !allowedFor(q))
+			.map((q) => `${q.file}:${q.line}  ${q.table}: ${q.chain}`);
 		expect(
 			problems,
-			`These supabaseAdmin queries aren't scoped to the organization. supabaseAdmin bypasses RLS, so add ` +
-				`.eq('org_id', locals.user!.org_id), check the id first with $lib/server/guards, or, if ` +
-				`the query is safe without it, put "// ${ALLOW_MARKER} <reason>" on the line above.`
+			`These supabaseAdmin queries aren't scoped to the organization. supabaseAdmin bypasses ` +
+				`RLS, so add .eq('org_id', locals.user!.org_id) or check the id first with ` +
+				`$lib/server/guards. If a query is safe without it, add it to ALLOWED in ` +
+				`tests/org-scope.test.ts with the reason.`
 		).toEqual([]);
+	});
+
+	it('every ALLOWED entry still matches exactly one query', () => {
+		const stale = ALLOWED.filter(
+			(a) => unscoped.filter((q) => q.file === a.file && q.chain.includes(a.chain)).length !== 1
+		).map((a) => `${a.file}: ${a.chain}`);
+		expect(stale, 'Update or remove these ALLOWED entries in tests/org-scope.test.ts.').toEqual([]);
 	});
 });
 
@@ -64,16 +133,6 @@ describe('findUnscopedQueries', () => {
 				file(
 					`await admin.from('users').update({ name }).eq('id', params.userId);\n` +
 						`await admin.from('routes').select('id').eq('technician_id', locals.user!.id);`
-				)
-			)
-		).toEqual([]);
-	});
-
-	it('accepts a query marked safe on the line above', () => {
-		expect(
-			findUnscopedQueries(
-				file(
-					`// ${ALLOW_MARKER} the row was just created by this request\nawait admin.from('users').select('id');`
 				)
 			)
 		).toEqual([]);

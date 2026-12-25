@@ -1,4 +1,3 @@
-<!-- Section with a clickable heading that shows/hides its content. Optional header actions. -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import Icon from './Icon.svelte';
@@ -6,7 +5,6 @@
 	interface Props {
 		title: string;
 		open?: boolean;
-		/** Shown next to the chevron while open (e.g. an "Add" button). */
 		actions?: Snippet;
 		children: Snippet;
 		class?: string;

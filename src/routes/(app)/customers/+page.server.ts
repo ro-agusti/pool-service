@@ -1,12 +1,8 @@
-// src/routes/(app)/customers/+page.server.ts
 import { fail } from '@sveltejs/kit';
 import type { PageServerLoad, Actions } from './$types';
 import { supabaseAdmin as admin } from '$lib/server/supabase-admin';
 import { fetchXeroCustomers } from '$lib/server/xero';
 
-// ── Load ──────────────────────────────────────────────────────────────────────
-
-/** Xero contact ids already linked to a customer of the org (regardless of any search). */
 async function linkedXeroIds(orgId: string): Promise<Set<string>> {
 	const { data } = await admin
 		.from('customers')
@@ -21,7 +17,6 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const isAdmin = locals.user?.role === 'admin';
 
 	if (!isAdmin) {
-		// Technicians only see customers they have visits for
 		const { data: visits } = await locals.supabase
 			.from('visits')
 			.select('properties(customer_id)')
@@ -46,8 +41,6 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		.order('name');
 	if (search) customersQuery = customersQuery.ilike('name', `%${search}%`);
 
-	// Xero itself is only asked on demand (checkXero): calling it here made every load and
-	// every search keystroke wait for Xero.
 	const [{ data: customers }, { data: integration }] = await Promise.all([
 		customersQuery,
 		admin
@@ -61,10 +54,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	return { customers: customers ?? [], search, xeroConnected: !!integration };
 };
 
-// ── Actions ───────────────────────────────────────────────────────────────────
-
 export const actions: Actions = {
-	/** Lists Xero customer contacts not yet linked to a ClearWave customer (max 50). */
 	checkXero: async ({ locals }) => {
 		const contacts = await fetchXeroCustomers(locals.user!.org_id);
 		if (!contacts) {
@@ -89,7 +79,6 @@ export const actions: Actions = {
 		const emails = JSON.parse(emailsRaw) as Record<string, string | null>;
 		const phones = JSON.parse(phonesRaw) as Record<string, string | null>;
 
-		// Skip contacts linked since the page loaded (or submitted twice).
 		const linked = await linkedXeroIds(locals.user!.org_id);
 		const rows = [...new Set(selected)]
 			.filter((id) => !linked.has(id))
@@ -102,7 +91,6 @@ export const actions: Actions = {
 			}));
 
 		if (rows.length > 0) {
-			// org-scope-ok: every row carries locals.user.org_id (built above)
 			const { error } = await admin.from('customers').insert(rows);
 			if (error) return fail(500, { error: 'Could not import contacts' });
 		}

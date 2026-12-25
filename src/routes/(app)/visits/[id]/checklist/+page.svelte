@@ -45,7 +45,6 @@
 			tasksChecked = new Set(checklist.tasks_completed);
 		}
 
-		// Every catalog chemical gets a line (prefilled if saved), then saved custom chemicals.
 		const saved = checklist?.chemicals_added ?? [];
 		const savedById = new Map(saved.map((c) => [c.product_id, c]));
 		chemLines = [
@@ -142,7 +141,6 @@
 
 			<PhotoUploader visitId={visit.id} initialPhotos={checklist?.photos ?? []} />
 
-			<!-- Notes -->
 			<div class="bg-card border border-border rounded-xl p-4">
 				<label for="notes" class="block text-sm font-medium text-text mb-2">Notes</label>
 				<textarea

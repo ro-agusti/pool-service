@@ -3,7 +3,6 @@ import type { Database } from '$lib/database';
 
 declare global {
 	interface Window {
-		/** Called from the nearby-visits map InfoWindow button. */
 		moveVisit?: (visitId: string) => void;
 	}
 

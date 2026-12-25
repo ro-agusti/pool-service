@@ -1,7 +1,3 @@
-<!--
-	"What should I do next?": picks the next stop (or a nearby overdue visit) with the rules in
-	$lib/next-step and shows it with Navigate / Open visit actions.
--->
 <script lang="ts" module>
 	export interface OverdueVisit {
 		id: string;
@@ -25,7 +21,6 @@
 	interface Props {
 		origin: RouteOrigin | null;
 		stops: RouteStop[];
-		/** Overdue visits the suggestion may pick instead. */
 		backlog: OverdueVisit[];
 		selectedDate: string;
 	}
@@ -34,7 +29,6 @@
 
 	let open = $state(false);
 
-	// Recomputed as visits change status, so an open suggestion stays current.
 	const suggestion = $derived(
 		nextStep({
 			origin,

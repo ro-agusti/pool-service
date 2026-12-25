@@ -1,7 +1,3 @@
-<!--
-	Auto-assign preview: suggested technician changes with checkboxes, the resulting load per
-	technician, and Apply. Posts the selected assignments to `?/applyAutoAssign`.
--->
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import Icon from '$lib/components/Icon.svelte';
@@ -11,7 +7,6 @@
 
 	interface Props {
 		assignments: Assignment[];
-		/** Property ids whose suggestion will be applied. */
 		selected: Set<string>;
 		properties: {
 			id: string;
@@ -22,7 +17,6 @@
 		technicians: { id: string; name: string | null }[];
 		colors: Record<string, string>;
 		ondiscard: () => void;
-		/** After the assignments were saved. */
 		onapplied: () => void;
 	}
 
@@ -40,7 +34,6 @@
 
 	const changes = $derived(assignments.filter(isChange));
 
-	/** Plans per technician if the selected suggestions are applied. */
 	const loadAfter = $derived.by(() => {
 		const byProperty = new Map(assignments.map((a) => [a.propertyId, a]));
 		const counts: Record<string, number> = {};

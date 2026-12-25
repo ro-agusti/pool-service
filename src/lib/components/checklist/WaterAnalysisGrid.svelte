@@ -1,4 +1,3 @@
-<!-- Compact 3-column grid of a checklist's water readings (green in range, amber out of range). -->
 <script lang="ts">
 	import { WATER_PARAMS, waterStatus, type WaterReadings } from '$lib/water';
 

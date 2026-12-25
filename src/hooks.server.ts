@@ -3,7 +3,6 @@ import { supabaseAdmin } from '$lib/server/supabase-admin';
 import { routeParamsBelongToOrg, visitAssignedTo } from '$lib/server/guards';
 import { error, json, redirect, type Handle, type RequestEvent } from '@sveltejs/kit';
 
-/** Route-id prefixes that only admins may use (pages, form actions and endpoints). */
 const ADMIN_ONLY = [
 	'/(app)/settings',
 	'/(app)/customers/new',
@@ -16,14 +15,12 @@ const ADMIN_ONLY = [
 	'/api/xero'
 ];
 
-/** Form actions that only admins may call, on pages technicians can otherwise use. */
 const ADMIN_ONLY_ACTIONS: Record<string, string[]> = {
 	'/(app)/customers': ['checkXero', 'importXeroContacts'],
 	'/(app)/customers/[id]': ['deleteProperty', 'deleteCustomer'],
 	'/(app)/visits': ['rescheduleVisit']
 };
 
-/** The form action a POST targets (`?/name`), or null for any other request. */
 function actionName(event: RequestEvent): string | null {
 	if (event.request.method !== 'POST') return null;
 	for (const key of event.url.searchParams.keys()) {
@@ -36,7 +33,6 @@ function isApi(event: RequestEvent) {
 	return event.route.id?.startsWith('/api') ?? false;
 }
 
-/** Every (app) page/action and every /api endpoint requires a session. */
 function requiresAuth(event: RequestEvent) {
 	const id = event.route.id;
 	return !!id && (id.startsWith('/(app)') || id.startsWith('/api'));
@@ -70,15 +66,11 @@ export const handle: Handle = async ({ event, resolve }) => {
 			.select('id, org_id, role, name, email')
 			.eq('id', user.id)
 			.single();
-		// A profile without an org can't access anything: treat it as signed out.
 		event.locals.user = profile?.org_id ? { ...profile, org_id: profile.org_id } : null;
 	} else {
 		event.locals.user = null;
 	}
 
-	// ── Access control ─────────────────────────────────────────────────────────
-	// Layout `load` functions do NOT run for form actions or +server endpoints,
-	// so authorization has to happen here to cover every request.
 	if (requiresAuth(event)) {
 		const current = event.locals.user;
 
@@ -98,7 +90,6 @@ export const handle: Handle = async ({ event, resolve }) => {
 			error(404, 'Not found');
 		}
 
-		// Technicians may view any visit of their org, but only act on their own.
 		if (
 			current.role !== 'admin' &&
 			event.request.method !== 'GET' &&

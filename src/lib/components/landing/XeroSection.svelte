@@ -1,4 +1,3 @@
-<!-- "Connected to Xero" section: benefits and the job → invoice → Xero flow. -->
 <script lang="ts">
 	import CheckList from './CheckList.svelte';
 </script>

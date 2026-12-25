@@ -1,4 +1,3 @@
-<!-- A service plan: recurrence, day/time, technician, equipment, notes, with edit and delete for admins. -->
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import FormError from '$lib/components/FormError.svelte';
@@ -18,15 +17,12 @@
 			pool_equipment: PoolEquipment | null;
 			notes: string | null;
 		};
-		/** `/customers/<id>/properties/<id>/plans/<id>` */
 		planHref: string;
-		/** Shows edit and delete. */
 		isAdmin: boolean;
 	}
 
 	let { plan, planHref, isAdmin }: Props = $props();
 
-	/** Set when the delete action fails. It posts to the edit page, so this page's `form` never sees it. */
 	let deleteError = $state<string | null>(null);
 
 	const equipment = $derived(

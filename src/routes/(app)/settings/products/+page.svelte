@@ -13,7 +13,6 @@
 	let services = $derived(products.filter((p) => !p.is_chemical));
 	let chemicals = $derived(products.filter((p) => p.is_chemical));
 
-	// All IDs in current display order (services first, then chemicals)
 	let allIds = $derived([...services, ...chemicals].map((p) => p.id).join(','));
 </script>
 

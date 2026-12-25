@@ -10,7 +10,6 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const today = todayISO();
 	const selectedDate = url.searchParams.get('date') ?? today;
 
-	// All visits for this date across all technicians
 	const { data: visitsRaw } = await admin
 		.from('visits')
 		.select(
@@ -28,7 +27,6 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 
 	const visits = (visitsRaw ?? []).filter((v) => v.properties?.lat && v.properties?.lng);
 
-	// Get all technician names
 	const technicianMap = await technicianNames(
 		locals.user!.org_id,
 		visits.map((v) => v.technician_id)
@@ -39,8 +37,6 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		...v,
 		technician_name: technicianMap[v.technician_id] ?? 'Unassigned'
 	}));
-
-	// Week strip
 
 	const weekDays = weekOf(selectedDate);
 

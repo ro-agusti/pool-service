@@ -1,7 +1,3 @@
-<!--
-	Map of the day's remaining stops (numbered, coloured by status) and the starting point.
-	Completed and cancelled stops are left out.
--->
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { visitStatusColor } from '$lib/constants';

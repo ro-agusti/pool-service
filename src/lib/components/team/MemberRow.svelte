@@ -1,7 +1,3 @@
-<!--
-	A team list row: avatar, name, status/role badge, email, and (for deactivated technicians)
-	a two-step permanent delete. Posts to `?/deleteTechnician` of the team page.
--->
 <script lang="ts">
 	import ConfirmDeleteButton from '$lib/components/ConfirmDeleteButton.svelte';
 	import type { MemberStatus } from '$lib/utils/availability';
@@ -15,7 +11,6 @@
 			email: string | null;
 			role: string;
 			status: MemberStatus;
-			/** Has a current or upcoming away period. */
 			awayPlanned: boolean;
 			away_from: string | null;
 			away_to: string | null;

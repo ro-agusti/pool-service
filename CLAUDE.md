@@ -28,6 +28,12 @@ npx vite build
 - `REVIEW.md` holds how code review behaves here. Read it before reviewing code, and update it when
   the team changes what review flags or how it rates severity.
 
+## No comments
+
+Don't write comments in code (`//`, `/* */`, `/** */`, `<!-- -->`). Say it with names, types and
+small functions instead. The only exception is a directive a tool reads, such as
+`// svelte-ignore …` or `// eslint-disable-next-line … -- …`.
+
 ## Use the shared helpers (don't re-implement)
 
 | Need                                                                    | Use                                                                                                                                                                                         |

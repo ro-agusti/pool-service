@@ -1,4 +1,3 @@
-<!-- Read-only business details: logo, name, ABN, phone, email and address. -->
 <script lang="ts">
 	import { orgAddress, type InvoiceOrg } from '$lib/invoice';
 

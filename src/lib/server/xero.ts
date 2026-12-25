@@ -1,7 +1,6 @@
 import { XERO_CLIENT_ID, XERO_CLIENT_SECRET } from '$env/static/private';
 import { supabaseAdmin } from './supabase-admin';
 
-/** Cookie holding the OAuth `state` from /api/xero/connect until Xero redirects to the callback. */
 export const XERO_STATE_COOKIE = 'xero_oauth_state';
 
 export interface XeroAuth {
@@ -9,11 +8,6 @@ export interface XeroAuth {
 	tenantId: string;
 }
 
-/**
- * Returns a valid Xero access token for the org, refreshing it (and saving the
- * new tokens) when it expires within 60s. Returns null if Xero isn't connected
- * or the refresh fails.
- */
 export async function getXeroToken(orgId: string): Promise<XeroAuth | null> {
 	const { data } = await supabaseAdmin
 		.from('integrations')
@@ -49,8 +43,6 @@ export async function getXeroToken(orgId: string): Promise<XeroAuth | null> {
 		expires_in: number;
 	};
 
-	// Xero rotates the refresh token: the old one stops working after a short grace period, so
-	// losing the new one disconnects the integration. Retry the save once before giving up.
 	const save = () =>
 		supabaseAdmin
 			.from('integrations')
@@ -73,7 +65,6 @@ export async function getXeroToken(orgId: string): Promise<XeroAuth | null> {
 	return { token: tokens.access_token, tenantId: data.tenant_id };
 }
 
-/** The fields read from Xero's GET /Contacts response. */
 interface XeroContactPayload {
 	ContactID: string;
 	Name: string;
@@ -85,14 +76,9 @@ export interface XeroCustomerContact {
 	xeroId: string;
 	name: string;
 	email: string | null;
-	/** The mobile number, if Xero has one. */
 	phone: string | null;
 }
 
-/**
- * The org's Xero contacts marked as customers. Null when Xero isn't connected or the request
- * fails. Slow (one request to Xero), so call it on demand, not in a page load.
- */
 export async function fetchXeroCustomers(orgId: string): Promise<XeroCustomerContact[] | null> {
 	const auth = await getXeroToken(orgId);
 	if (!auth) return null;
@@ -114,13 +100,10 @@ const XERO_API = 'https://api.xero.com/api.xro/2.0';
 
 export interface XeroResponse<T> {
 	ok: boolean;
-	/** HTTP status, or 0 when the request never got an answer. */
 	status: number;
-	/** Parsed JSON body, or null when it isn't JSON. */
 	data: T | null;
 }
 
-/** Calls the Xero accounting API (`path` like `/Contacts?…`) as JSON. Never throws. */
 export async function xeroRequest<T>(
 	auth: XeroAuth,
 	path: string,
@@ -151,15 +134,10 @@ export async function xeroRequest<T>(
 	}
 }
 
-/** A string literal for a Xero `where` filter, with quotes and backslashes escaped. */
 function whereString(value: string): string {
 	return `"${value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
 }
 
-/**
- * The Xero contact for a customer: the first match by email, then by name, else a new contact.
- * Null when Xero fails at every step.
- */
 export async function findOrCreateXeroContact(
 	auth: XeroAuth,
 	customer: { name: string; email: string | null }

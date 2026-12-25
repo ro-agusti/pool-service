@@ -1,4 +1,3 @@
-<!-- src/routes/(app)/settings/integrations/+page.svelte -->
 <script lang="ts">
 	import { enhance } from '$app/forms';
 
@@ -37,7 +36,6 @@
 		<p class="text-sm text-slate-500 mt-1">Connect ClearWave to your other tools.</p>
 	</div>
 
-	<!-- Success / error banners -->
 	{#if data.success === 'xero_connected'}
 		<div
 			class="mb-4 flex items-center gap-2 rounded-lg bg-green-50 border border-green-200 px-4 py-3 text-sm text-green-700"
@@ -55,11 +53,9 @@
 		</div>
 	{/if}
 
-	<!-- Xero card -->
 	<div class="bg-white border border-slate-200 rounded-xl p-5">
 		<div class="flex items-start justify-between gap-4">
 			<div class="flex items-center gap-3">
-				<!-- Xero logo placeholder (replace with actual SVG if desired) -->
 				<div
 					class="w-10 h-10 rounded-lg bg-[#13B5EA] flex items-center justify-center text-white font-bold text-sm"
 				>
@@ -124,7 +120,6 @@
 		</div>
 	</div>
 
-	<!-- Future integrations placeholder -->
 	<div
 		class="mt-4 bg-white border border-dashed border-slate-200 rounded-xl p-5 text-center text-sm text-slate-400"
 	>

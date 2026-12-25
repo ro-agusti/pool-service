@@ -1,10 +1,6 @@
-// Client-side invoice helpers: PDF download (jsPDF, loaded on demand) and the "Send by email"
-// mailto link.
-
 import type { InvoiceLine } from '$lib/database';
 import { formatDate } from '$lib/utils/format';
 
-/** Business details printed on the invoice (org_settings or the invoice's org_snapshot). */
 export interface InvoiceOrg {
 	business_name: string | null;
 	abn: string | null;
@@ -22,18 +18,15 @@ export interface InvoiceDocument {
 	invoice: { invoice_number: string | number | null; status: string | null } | null;
 	customer: { name: string | null; email: string | null } | null;
 	property: { address: string | null; suburb: string | null } | null;
-	/** 'YYYY-MM-DD' of the visit. */
 	date: string;
 	lines: InvoiceLine[];
 	total: number;
 }
 
-/** The business address on one line. */
 export function orgAddress(org: InvoiceOrg): string {
 	return [org.address, org.suburb, org.state, org.postcode].filter(Boolean).join(', ');
 }
 
-/** mailto: link with the invoice subject and a short message to the customer. */
 export function invoiceMailto(doc: InvoiceDocument): string {
 	const number = doc.invoice?.invoice_number ? ` #${doc.invoice.invoice_number}` : '';
 	const date = formatDate(doc.date, 'long');
@@ -44,7 +37,6 @@ export function invoiceMailto(doc: InvoiceDocument): string {
 	return `mailto:${doc.customer?.email ?? ''}?subject=${subject}&body=${body}`;
 }
 
-/** Loads an image URL as a PNG data URL plus its aspect ratio. */
 async function loadImage(url: string): Promise<{ data: string; ratio: number }> {
 	const img = new Image();
 	img.crossOrigin = 'anonymous';
@@ -60,7 +52,6 @@ async function loadImage(url: string): Promise<{ data: string; ratio: number }> 
 	return { data: canvas.toDataURL('image/png'), ratio: img.width / img.height };
 }
 
-/** Builds the invoice PDF and downloads it. */
 export async function downloadInvoicePdf(d: InvoiceDocument): Promise<void> {
 	const { default: jsPDF } = await import('jspdf');
 	const { default: autoTable } = await import('jspdf-autotable');
@@ -71,24 +62,18 @@ export async function downloadInvoicePdf(d: InvoiceDocument): Promise<void> {
 	const dark = () => doc.setTextColor(15, 23, 42);
 	const muted = () => doc.setTextColor(100, 116, 139);
 
-	// Logo (skipped if it can't be loaded)
 	let headerY = 20;
-	if (d.org?.logo_url) {
-		try {
-			const logo = await loadImage(d.org.logo_url);
-			const logoH = 12;
-			doc.addImage(logo.data, 'PNG', 15, 10, logo.ratio * logoH, logoH);
-			headerY = 28;
-		} catch {
-			/* skip logo on error */
-		}
+	const logo = d.org?.logo_url ? await loadImage(d.org.logo_url).catch(() => null) : null;
+	if (logo) {
+		const logoH = 12;
+		doc.addImage(logo.data, 'PNG', 15, 10, logo.ratio * logoH, logoH);
+		headerY = 28;
 	}
 
 	doc.setFontSize(20);
 	dark();
 	doc.text('INVOICE', right, 20, { align: 'right' });
 
-	// Business details (left)
 	doc.setFontSize(11);
 	dark();
 	doc.text(d.org?.business_name ?? '', 15, headerY);
@@ -107,7 +92,6 @@ export async function downloadInvoicePdf(d: InvoiceDocument): Promise<void> {
 		infoY += 5;
 	}
 
-	// Number, date, status (right)
 	let metaY = 28;
 	if (d.invoice?.invoice_number) {
 		doc.setFontSize(10);
@@ -125,7 +109,6 @@ export async function downloadInvoicePdf(d: InvoiceDocument): Promise<void> {
 	doc.setDrawColor(226, 232, 240);
 	doc.line(15, dividerY, right, dividerY);
 
-	// Bill to
 	let billY = dividerY + 8;
 	doc.setFontSize(8);
 	muted();

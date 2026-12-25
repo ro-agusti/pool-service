@@ -1,7 +1,3 @@
-<!--
-	Mon → Sun day picker with week navigation and a dot on days that have visits. Days are
-	buttons (`onselect`) or links (`hrefFor`).
--->
 <script lang="ts">
 	import Icon from '$lib/components/Icon.svelte';
 	import { WEEKDAYS_SHORT } from '$lib/constants';
@@ -11,11 +7,8 @@
 		weekDates: { date: string; hasVisits: boolean }[];
 		selectedDate: string;
 		today: string;
-		/** Called when a day is picked (ignored when `hrefFor` is set). */
 		onselect?: (date: string) => void;
-		/** Render days as links instead of buttons. */
 		hrefFor?: (date: string) => string;
-		/** -1 = previous week, 1 = next week. */
 		onchangeweek: (offset: number) => void;
 		class?: string;
 	}

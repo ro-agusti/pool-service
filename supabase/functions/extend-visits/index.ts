@@ -35,8 +35,6 @@ Deno.serve(async (req) => {
 
 	for (const plan of plans) {
 		try {
-			// The plan's latest visit in any status: a completed or skipped last visit still
-			// marks where the schedule has reached.
 			const { data: lastVisit } = await admin
 				.from('visits')
 				.select('scheduled_date')
@@ -50,8 +48,6 @@ Deno.serve(async (req) => {
 				continue;
 			}
 
-			// Continue one interval after the last visit (never on its own date, which would
-			// duplicate it), and never before the plan starts.
 			const nextDate = lastVisit
 				? toStr(...addDays(...parseDate(lastVisit.scheduled_date), intervalDays(plan.recurrence)))
 				: todayStr;
@@ -85,8 +81,6 @@ Deno.serve(async (req) => {
 	});
 });
 
-// ─── Helpers ───────────────────────────────────────────────
-
 function dowOf(y: number, m: number, d: number): number {
 	const t = [0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4];
 	const yr = m < 3 ? y - 1 : y;
@@ -112,7 +106,6 @@ function addDays(y: number, m: number, d: number, days: number): [number, number
 	return [y, m, d];
 }
 
-/** Days between visits. Keep in sync with INTERVAL_DAYS in src/lib/server/visits.ts. */
 function intervalDays(recurrence: string): number {
 	return recurrence === 'weekly' ? 7 : recurrence === 'fortnightly' ? 14 : 28;
 }
@@ -160,10 +153,8 @@ function buildVisits(
 	const [ty, tm, td] = today.split('-').map(Number);
 	const [fy, fm, fd] = from.split('-').map(Number);
 
-	// Punto de partida: el mayor entre from y today
 	let [cy, cm, cd] = compareDate(fy, fm, fd, ty, tm, td) >= 0 ? [fy, fm, fd] : [ty, tm, td];
 
-	// Avanzar al primer día que coincide con preferred_day_of_week
 	const offset = (plan.preferred_day_of_week - dowOf(cy, cm, cd) + 7) % 7;
 	if (offset > 0) [cy, cm, cd] = addDays(cy, cm, cd, offset);
 

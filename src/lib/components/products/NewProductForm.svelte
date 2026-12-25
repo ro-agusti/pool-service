@@ -1,4 +1,3 @@
-<!-- "New product" form. Posts to `?/create`; closes after saving. -->
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { PRODUCT_UNITS } from './types';

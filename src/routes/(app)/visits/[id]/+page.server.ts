@@ -7,7 +7,6 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 	const fromCustomer =
 		url.searchParams.get('from') === 'customer' ? url.searchParams.get('propertyId') : null;
 
-	// Everything that only needs the visit id runs in parallel.
 	const [{ data: visit }, { data: checklist }, { data: products }, { data: invoice }] =
 		await Promise.all([
 			locals.supabase
@@ -25,9 +24,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 				)
 				.eq('id', params.id)
 				.single(),
-			// Full checklist for the current visit (not just id)
 			locals.supabase.from('visit_checklists').select('*').eq('visit_id', params.id).maybeSingle(),
-			// Products catalog to resolve task names from UUIDs
 			locals.supabase
 				.from('products')
 				.select('id, name')
@@ -38,8 +35,6 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 
 	if (!visit) throw error(404, 'Visit not found');
 
-	// The property's last 3 completed visits before this one, newest first. The first is the
-	// "last visit" banner; their readings feed the trend chart. (Two queries before.)
 	const { data: previous } = await locals.supabase
 		.from('visits')
 		.select(
@@ -59,8 +54,6 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 			}
 		: null;
 
-	// Trend history only for a completed visit with a checklist. Supabase returns
-	// visit_checklists as an object (1-to-1), not an array: normalize it.
 	const visitHistory =
 		visit.status === 'completed' && checklist
 			? (previous ?? [])
@@ -72,7 +65,6 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 					.filter((v) => v.visit_checklists.length > 0)
 			: [];
 
-	// Build a name lookup map from products
 	const productMap = Object.fromEntries((products ?? []).map((p) => [p.id, p.name]));
 
 	return {

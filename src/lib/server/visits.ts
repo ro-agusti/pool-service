@@ -3,8 +3,6 @@ import { supabaseAdmin } from './supabase-admin';
 import { addDays, dayOfWeek, todayISO } from '$lib/utils/dates';
 import type { VisitStatus } from '$lib/constants';
 
-// ── Status changes ───────────────────────────────────────────────────────────
-
 export type { VisitStatus };
 
 export interface VisitChanges {
@@ -14,7 +12,6 @@ export interface VisitChanges {
 	skipReason?: string | null;
 }
 
-/** A visit's values before the change, available to build the log reason. */
 export interface VisitSnapshot {
 	id: string;
 	status: VisitStatus;
@@ -28,13 +25,6 @@ interface Actor {
 	role: string;
 }
 
-/**
- * Applies `changes` to the given visits of the actor's org and writes one
- * visit_logs row per visit with the real previous status/date.
- * Ids that don't exist or belong to another org are ignored, and so are visits not
- * assigned to the actor when the actor isn't an admin. Only admins can change the
- * technician. Returns the ids that were updated.
- */
 export async function updateVisits(
 	actor: Actor,
 	visitIds: string[],
@@ -91,7 +81,6 @@ export async function updateVisits(
 	return ids;
 }
 
-/** Single-visit version of updateVisits. Returns false if the visit wasn't found in the actor's org. */
 export async function updateVisit(
 	actor: Actor,
 	visitId: string,
@@ -101,9 +90,6 @@ export async function updateVisit(
 	return (await updateVisits(actor, [visitId], changes, reason)).length > 0;
 }
 
-// ── Recurring visit generation ───────────────────────────────────────────────
-
-/** How far ahead recurring visits are generated. Keep in sync with supabase/functions/extend-visits. */
 export const VISIT_HORIZON_DAYS = 42;
 
 const INTERVAL_DAYS: Record<string, number> = { weekly: 7, fortnightly: 14, monthly: 28 };
@@ -114,17 +100,11 @@ export interface PlanVisitsInput {
 	orgId: string;
 	technicianId: string;
 	recurrence: string;
-	/** Monday = 0 … Sunday = 6 */
 	dayOfWeek: number;
 	time: string;
-	/** 'YYYY-MM-DD'; generation starts at the later of this and today. */
 	startDate: string;
 }
 
-/**
- * Inserts the pending recurring visits of a service plan, from
- * max(startDate, today) up to today + VISIT_HORIZON_DAYS.
- */
 export async function generatePlanVisits(plan: PlanVisitsInput) {
 	const today = todayISO();
 	const horizon = addDays(today, VISIT_HORIZON_DAYS);
@@ -149,14 +129,10 @@ export async function generatePlanVisits(plan: PlanVisitsInput) {
 	}
 
 	if (visits.length === 0) return;
-	// org-scope-ok: every row carries plan.orgId (built above)
 	const { error: insertError } = await supabaseAdmin.from('visits').insert(visits);
 	if (insertError) error(500, 'Could not create the plan visits');
 }
 
-// ── Plan changes ─────────────────────────────────────────────────────────────
-
-/** The plan columns needed to rebuild its schedule. */
 export interface PlanSchedule {
 	id: string;
 	property_id: string;
@@ -167,7 +143,6 @@ export interface PlanSchedule {
 	start_date: string;
 }
 
-/** Deletes the plan's pending visits from today on. Past and non-pending visits stay. */
 export async function deleteUpcomingPlanVisits(planId: string, orgId: string) {
 	const { error: deleteError } = await supabaseAdmin
 		.from('visits')
@@ -179,11 +154,6 @@ export async function deleteUpcomingPlanVisits(planId: string, orgId: string) {
 	if (deleteError) error(500, 'Could not remove the plan’s upcoming visits');
 }
 
-/**
- * Replaces the plan's upcoming pending visits with a fresh schedule from its day, time and
- * recurrence. Use it when one of those changes: hand-made changes to those visits are lost.
- * For a technician-only change use `moveUpcomingPlanVisits`, which keeps them.
- */
 export async function regeneratePlanVisits(plan: PlanSchedule, orgId: string) {
 	await deleteUpcomingPlanVisits(plan.id, orgId);
 	await generatePlanVisits({
@@ -198,11 +168,6 @@ export async function regeneratePlanVisits(plan: PlanSchedule, orgId: string) {
 	});
 }
 
-/**
- * Moves the plan's upcoming pending visits from `fromTechId` to `toTechId`, logging each
- * change. Visits keep their date, including ones rescheduled by hand; visits someone already
- * gave to another technician stay with them.
- */
 export async function moveUpcomingPlanVisits(
 	actor: Actor,
 	planId: string,
@@ -228,10 +193,6 @@ export async function moveUpcomingPlanVisits(
 	);
 }
 
-/**
- * Gives an active plan, and its upcoming visits, to another technician. The caller checks
- * that `technicianId` belongs to the org. Returns false if the plan isn't in the actor's org.
- */
 export async function reassignPlan(
 	actor: Actor,
 	planId: string,

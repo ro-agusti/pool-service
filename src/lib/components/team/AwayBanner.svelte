@@ -1,4 +1,3 @@
-<!-- "Away from … to …" banner with a Cancel away button. Posts to `?/cancelAway`. -->
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import Icon from '$lib/components/Icon.svelte';

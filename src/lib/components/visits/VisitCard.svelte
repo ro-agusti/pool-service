@@ -1,8 +1,3 @@
-<!--
-	A visit in the day view: customer, address, plan, technician, time, status and invoice, plus
-	Start / Skip / Reschedule actions. Posts to `?/startVisit` and `?/skipVisit` of the visits
-	page; rescheduling is handled by ReschedulePanel.
--->
 <script lang="ts" module>
 	export interface DayVisit {
 		id: string;
@@ -19,7 +14,6 @@
 		invoices: { status: string | null }[] | null;
 	}
 
-	/** Which inline panel is open under a card. */
 	export type VisitPanel = 'skip' | 'reschedule' | null;
 </script>
 
@@ -33,9 +27,7 @@
 	interface Props {
 		visit: DayVisit;
 		technicians: RescheduleTechnician[];
-		/** Date preselected when rescheduling. */
 		selectedDate: string;
-		/** Open panel for this card; the page keeps only one open at a time. */
 		panel: VisitPanel;
 		onpanel: (panel: VisitPanel) => void;
 	}

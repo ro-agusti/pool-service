@@ -1,4 +1,3 @@
-<!-- Text input with Google Places address autocomplete (Australia); fills the full formatted address. -->
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { loadGoogleMaps } from '$lib/google-maps';

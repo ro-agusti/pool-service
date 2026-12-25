@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { NEARBY_KM, nextStep, type NextStepOverdue, type NextStepStop } from './next-step';
 
-// About 1.1 km per 0.01° of latitude.
 const at = (lat: number) => ({ lat, lng: 151 });
 const stop = (visitId: string, status: string, lat: number): NextStepStop => ({
 	visitId,

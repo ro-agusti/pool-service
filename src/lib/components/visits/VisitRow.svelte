@@ -1,4 +1,3 @@
-<!-- Compact visit link (month view list): customer, address, technician, time, status. -->
 <script lang="ts">
 	import StatusBadge from '$lib/components/StatusBadge.svelte';
 	import { formatTime } from '$lib/utils/format';

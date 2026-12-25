@@ -1,8 +1,3 @@
-<!--
-	Overdue pending/skipped visits with actions: move to `targetDate`, reschedule (date +
-	technician) and cancel. Posts to the `?/moveToDay`, `?/rescheduleVisit` and `?/cancelVisit`
-	actions of the visits page.
--->
 <script lang="ts">
 	import Icon from '$lib/components/Icon.svelte';
 	import { enhance } from '$app/forms';
@@ -23,9 +18,7 @@
 
 	interface Props {
 		visits: BacklogVisit[];
-		/** Empty for technicians: rescheduling is admin-only. */
 		technicians: RescheduleTechnician[];
-		/** Date the quick "→" button moves a visit to ('YYYY-MM-DD'). */
 		targetDate: string;
 		today: string;
 	}
@@ -36,7 +29,6 @@
 
 	const targetLabel = $derived(targetDate === today ? 'Today' : formatDate(targetDate));
 
-	/** Conflict if the visit is moved to `targetDate` with its current technician. */
 	function moveConflict(technicianId: string | null): string | null {
 		const tech = technicians.find((t) => t.id === technicianId);
 		return tech ? dayOffReasonOn(tech, targetDate) : null;

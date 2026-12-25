@@ -1,4 +1,3 @@
-<!-- Read-only details of a team member: phone, address, role, working days and workload. -->
 <script lang="ts">
 	import DetailRows from '$lib/components/DetailRows.svelte';
 	import { formatWorkingDays } from '$lib/utils/availability';

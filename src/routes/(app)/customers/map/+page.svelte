@@ -22,14 +22,12 @@
 
 	let selectedProperty = $state<MapProperty | null>(null);
 
-	// Auto-assign preview
 	let computing = $state(false);
 	let assignments = $state<Assignment[] | null>(null);
 	let selectedAssignments = $state<Set<string>>(new Set());
 
 	let colors = $derived(techColorMap(technicians));
 
-	/** Technician colour, or the previewed one while the suggestion is selected. */
 	function markerColor(p: MapProperty): string {
 		const suggested = assignments?.find((a) => a.propertyId === p.id);
 		const techId =
@@ -43,7 +41,6 @@
 		});
 	});
 
-	// Redraw when the map loads, the data changes or the preview selection changes.
 	$effect(() => {
 		if (!map) return;
 		markers.forEach((m) => m.setMap(null));

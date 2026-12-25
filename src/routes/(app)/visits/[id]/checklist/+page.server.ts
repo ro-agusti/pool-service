@@ -4,7 +4,6 @@ import { supabaseAdmin as admin } from '$lib/server/supabase-admin';
 import { todayISO } from '$lib/utils/dates';
 import type { ChemicalAdded } from '$lib/database';
 
-/** Parses a JSON form field that must hold an array; '' means empty. Null when malformed. */
 function jsonArray(value: FormDataEntryValue | null): unknown[] | null {
 	if (!value) return [];
 	if (typeof value !== 'string') return null;
@@ -18,7 +17,6 @@ function jsonArray(value: FormDataEntryValue | null): unknown[] | null {
 
 const isString = (v: unknown): v is string => typeof v === 'string';
 
-/** A chemical line, or null when malformed. An empty price (sent as null) counts as 0. */
 function toChemicalAdded(v: unknown): ChemicalAdded | null {
 	if (typeof v !== 'object' || v === null) return null;
 	const c = v as Record<string, unknown>;
@@ -79,7 +77,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 			visit_checklists: v.visit_checklists ? [v.visit_checklists] : []
 		}))
 		.filter((v) => v.visit_checklists.length > 0)
-		.reverse(); // chronological order for display
+		.reverse();
 	const services = (products ?? []).filter((p) => !p.is_chemical);
 	const chemicals = (products ?? []).filter((p) => p.is_chemical);
 
@@ -115,7 +113,6 @@ export const actions: Actions = {
 		const { error: saveError } = await admin.from('visit_checklists').upsert(
 			{
 				visit_id: params.id,
-				// params.id is verified to belong to the user's org in hooks.server.ts
 				org_id: locals.user!.org_id,
 				ph,
 				chlorine,

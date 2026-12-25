@@ -33,7 +33,6 @@
 {/snippet}
 
 <div class="min-h-screen bg-surface">
-	<!-- Sidebar — desktop only -->
 	<aside
 		class="hidden md:flex fixed inset-y-0 left-0 z-40 w-60 flex-col bg-card border-r border-border"
 	>
@@ -74,7 +73,6 @@
 		</div>
 	</aside>
 
-	<!-- Top bar — mobile only -->
 	<div class="md:hidden bg-card border-b border-border px-4 py-3 flex items-center justify-between">
 		{@render logo()}
 		<form method="POST" action="/logout">
@@ -84,14 +82,12 @@
 		</form>
 	</div>
 
-	<!-- Content -->
 	<div class="md:pl-60">
 		<main class="p-4 md:p-6 max-w-5xl mx-auto pb-24 md:pb-6">
 			{@render children()}
 		</main>
 	</div>
 
-	<!-- Bottom nav — mobile only -->
 	<nav
 		class="md:hidden fixed bottom-0 left-0 right-0 bg-card border-t border-border px-2 py-2 z-50"
 	>

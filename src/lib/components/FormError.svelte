@@ -1,4 +1,3 @@
-<!-- Red alert box for a form action's error message. Renders nothing when there's no message. -->
 <script lang="ts">
 	let { message, class: className = 'mb-4' }: { message?: string | null; class?: string } =
 		$props();
