@@ -1,10 +1,10 @@
-// src/routes/api/xero/callback/+server.ts
 import { redirect, error } from '@sveltejs/kit';
 import { XERO_CLIENT_ID, XERO_CLIENT_SECRET, XERO_REDIRECT_URI } from '$env/static/private';
 import type { RequestHandler } from './$types';
 import { supabaseAdmin as admin } from '$lib/server/supabase-admin';
+import { XERO_STATE_COOKIE } from '$lib/server/xero';
 
-export const GET: RequestHandler = async ({ url, locals }) => {
+export const GET: RequestHandler = async ({ url, locals, cookies }) => {
 	if (!locals.user || locals.user.role !== 'admin') {
 		throw redirect(303, '/settings');
 	}
@@ -17,11 +17,12 @@ export const GET: RequestHandler = async ({ url, locals }) => {
 		throw redirect(303, '/settings/integrations?error=xero_denied');
 	}
 
-	if (!code || state !== locals.user.org_id) {
+	const expectedState = cookies.get(XERO_STATE_COOKIE);
+	cookies.delete(XERO_STATE_COOKIE, { path: '/api/xero' });
+	if (!code || !state || !expectedState || state !== expectedState) {
 		throw error(400, 'Invalid OAuth state');
 	}
 
-	// 1. Exchange code for tokens
 	const tokenRes = await fetch('https://identity.xero.com/connect/token', {
 		method: 'POST',
 		headers: {
@@ -48,7 +49,6 @@ export const GET: RequestHandler = async ({ url, locals }) => {
 
 	const expiresAt = new Date(Date.now() + tokens.expires_in * 1000).toISOString();
 
-	// 2. Fetch Xero tenants
 	const tenantsRes = await fetch('https://api.xero.com/connections', {
 		headers: { Authorization: `Bearer ${tokens.access_token}` }
 	});
@@ -67,8 +67,6 @@ export const GET: RequestHandler = async ({ url, locals }) => {
 	}
 
 	const tenant = tenants[0];
-
-	// 3. Save to integrations table
 
 	const { error: dbError } = await admin.from('integrations').upsert(
 		{

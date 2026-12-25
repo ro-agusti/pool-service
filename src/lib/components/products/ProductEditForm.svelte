@@ -1,4 +1,3 @@
-<!-- Inline edit of a product's name, unit and price. Posts to `?/update`; closes after saving. -->
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { PRODUCT_UNITS, type Product } from './types';

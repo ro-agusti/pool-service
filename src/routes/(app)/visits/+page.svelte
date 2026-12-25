@@ -25,7 +25,6 @@
 		technicians
 	} = $derived(data);
 
-	/** Only one Skip / Reschedule panel open at a time. */
 	let openPanel = $state<{ visitId: string; panel: VisitPanel } | null>(null);
 
 	type View = 'day' | 'week' | 'month';
@@ -35,7 +34,6 @@
 		return VIEWS.find((x) => x === v) ?? 'day';
 	});
 
-	/** Navigate keeping the view in the URL (`day` is the default, so it's omitted). */
 	function navigate(date: string, nextView: View = view) {
 		const viewParam = nextView === 'day' ? '' : `&view=${nextView}`;
 		goto(`?date=${date}${viewParam}`, { noScroll: true });
@@ -54,7 +52,6 @@
 </script>
 
 <div>
-	<!-- View toggle -->
 	<div class="flex items-center gap-1 mb-4 bg-surface border border-border rounded-lg p-1 w-fit">
 		{#each VIEWS as v (v)}
 			<button

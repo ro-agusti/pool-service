@@ -1,9 +1,11 @@
 import type { PageServerLoad, Actions } from './$types';
 import { PUBLIC_GOOGLE_MAPS_KEY } from '$env/static/public';
-import { redirect } from '@sveltejs/kit';
+import { error, redirect } from '@sveltejs/kit';
 import { supabaseAdmin as admin } from '$lib/server/supabase-admin';
+import { technicianNames } from '$lib/server/technicians';
 import type { Tables } from '$lib/database';
-import { todayISO, weekOf } from '$lib/utils/dates';
+import { PLAN_TIME_SLOTS } from '$lib/constants';
+import { nowMinutes, todayISO, weekOf } from '$lib/utils/dates';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	const today = todayISO();
@@ -39,16 +41,13 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		.eq('scheduled_date', selectedDate)
 		.order('scheduled_time');
 
-	// Ambos roles ven solo sus propias visitas en esta página
 	const { data: result } = await visitsQuery.eq('technician_id', locals.user!.id);
 	const visitsRaw = result ?? [];
 
-	const technicianIds = [...new Set(visitsRaw.map((v) => v.technician_id).filter(Boolean))];
-	let technicianMap: Record<string, string | null> = {};
-	if (technicianIds.length > 0) {
-		const { data: techs } = await admin.from('users').select('id, name').in('id', technicianIds);
-		technicianMap = Object.fromEntries((techs ?? []).map((t) => [t.id, t.name]));
-	}
+	const technicianMap = await technicianNames(
+		locals.user!.org_id,
+		visitsRaw.map((v) => v.technician_id)
+	);
 
 	const visits = visitsRaw.map((v) => ({
 		...v,
@@ -69,7 +68,6 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const { data: backlogRaw } = await backlogQuery.eq('technician_id', locals.user!.id);
 	const backlog = (backlogRaw ?? []).filter((v) => v.properties?.lat && v.properties?.lng);
 
-	// Every user (admin or technician) sees their own optimized route for the day
 	const { data: route } = await admin
 		.from('routes')
 		.select('id, status, optimized_at, date, origin_lat, origin_lng')
@@ -119,7 +117,7 @@ export const actions: Actions = {
 
 		const { data: visits } = await admin
 			.from('visits')
-			.select('id, properties(address, suburb, lat, lng)')
+			.select('id, scheduled_time, properties(address, suburb, lat, lng)')
 			.eq('org_id', locals.user!.org_id)
 			.in('id', visitIds);
 
@@ -154,10 +152,8 @@ export const actions: Actions = {
 						}
 					};
 
-			// Same as origin so Google can freely reorder all visits
 			const apiDestination = apiOrigin;
 
-			// All visits as intermediates
 			const apiIntermediates = (hasOrigin ? validVisits : validVisits.slice(1)).map((v) => ({
 				location: { latLng: { latitude: v.properties.lat, longitude: v.properties.lng } }
 			}));
@@ -190,12 +186,15 @@ export const actions: Actions = {
 				...optimizedOrder.map((i: number) => intermediateVisits[i])
 			].filter(Boolean);
 
-			const now = new Date();
-			let currentMins = now.getHours() * 60 + now.getMinutes();
+			let currentMins = routeStartMinutes(
+				selectedDate,
+				validVisits.map((v) => v.scheduled_time)
+			);
 
 			const routeVisitsData = reordered.map((v, i) => {
-				const durStr = legs[i]?.duration ?? '0s';
-				const distMeters = legs[i]?.distanceMeters ?? 0;
+				const leg = hasOrigin ? legs[i] : legs[i - 1];
+				const durStr = leg?.duration ?? '0s';
+				const distMeters = leg?.distanceMeters ?? 0;
 				const travelSecs = parseInt(durStr.replace('s', ''));
 				const travelMins = Math.round(travelSecs / 60);
 				currentMins += travelMins;
@@ -257,11 +256,16 @@ async function saveRoute(
 		.maybeSingle();
 
 	if (existing) {
-		await admin.from('route_visits').delete().eq('route_id', existing.id);
-		await admin.from('routes').delete().eq('id', existing.id);
+		const { error: stopsError } = await admin
+			.from('route_visits')
+			.delete()
+			.eq('route_id', existing.id);
+		if (stopsError) error(500, 'Could not replace the route');
+		const { error: routeError } = await admin.from('routes').delete().eq('id', existing.id);
+		if (routeError) error(500, 'Could not replace the route');
 	}
 
-	const { data: route } = await admin
+	const { data: route, error: insertError } = await admin
 		.from('routes')
 		.insert({
 			org_id: user.org_id,
@@ -275,9 +279,25 @@ async function saveRoute(
 		.select('id')
 		.single();
 
-	if (route && routeVisits.length > 0) {
-		await admin
+	if (insertError || !route) error(500, 'Could not save the route');
+
+	if (routeVisits.length > 0) {
+		const { error: stopsError } = await admin
 			.from('route_visits')
 			.insert(routeVisits.map((rv) => ({ ...rv, route_id: route.id })));
+		if (stopsError) error(500, 'Could not save the route stops');
 	}
+}
+
+function routeStartMinutes(date: string, times: (string | null)[]): number {
+	if (date === todayISO()) return nowMinutes();
+	const booked = times
+		.filter((t): t is string => !!t)
+		.map((t) => {
+			const [h, m] = t.slice(0, 5).split(':').map(Number);
+			return h * 60 + m;
+		});
+	if (booked.length > 0) return Math.min(...booked);
+	const [h, m] = PLAN_TIME_SLOTS[0].split(':').map(Number);
+	return h * 60 + m;
 }

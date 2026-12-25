@@ -1,4 +1,3 @@
-<!-- Initial in a circle, tinted by status (red deactivated, amber away). -->
 <script lang="ts">
 	import type { MemberStatus } from '$lib/utils/availability';
 

@@ -1,19 +1,22 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import type { PageData } from './$types';
+	import type { ActionData, PageData } from './$types';
 	import ConfirmDeleteButton from '$lib/components/ConfirmDeleteButton.svelte';
 	import DetailRows from '$lib/components/DetailRows.svelte';
+	import FormError from '$lib/components/FormError.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import CustomerInvoices from '$lib/components/customers/CustomerInvoices.svelte';
 	import PropertyCard from '$lib/components/customers/PropertyCard.svelte';
 
-	let { data }: { data: PageData } = $props();
+	let { data, form }: { data: PageData; form: ActionData } = $props();
 	let { customer, properties, invoices } = $derived(data);
 
 	let isAdmin = $derived(page.data.user?.role === 'admin');
 </script>
 
 <div>
+	<FormError message={form?.error} />
+
 	<div class="mb-6">
 		<a href="/customers" class="text-sm text-muted hover:text-text transition-colors">← Customers</a
 		>

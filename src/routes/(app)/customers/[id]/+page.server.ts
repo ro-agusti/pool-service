@@ -1,7 +1,8 @@
-import { error, redirect } from '@sveltejs/kit';
+import { error, fail, redirect } from '@sveltejs/kit';
 import type { QueryData } from '@supabase/supabase-js';
 import type { Actions, PageServerLoad } from './$types';
 import { supabaseAdmin as admin } from '$lib/server/supabase-admin';
+import { technicianNames } from '$lib/server/technicians';
 
 export const load: PageServerLoad = async ({ locals, params }) => {
 	const { data: customer } = await locals.supabase
@@ -38,7 +39,6 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 		}
 	}
 
-	// Get technician names for active plans
 	const activeTechIds = [
 		...new Set(
 			properties
@@ -48,14 +48,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 				.filter(Boolean)
 		)
 	];
-	let techMap: Record<string, string | null> = {};
-	if (activeTechIds.length > 0) {
-		const { data: techs } = await admin
-			.from('users')
-			.select('id, name')
-			.in('id', activeTechIds as string[]);
-		techMap = Object.fromEntries((techs ?? []).map((t) => [t.id, t.name]));
-	}
+	const techMap = await technicianNames(locals.user!.org_id, activeTechIds);
 
 	const propertiesWithPlan = properties.map((p) => {
 		const activePlan = (p.service_plans ?? []).find((sp) => sp.active) ?? null;
@@ -68,7 +61,6 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 		};
 	});
 
-	// Invoices for all properties of this customer
 	const propertyIds = propertiesWithPlan.map((p) => p.id);
 	const { data: invoices } =
 		propertyIds.length > 0
@@ -94,15 +86,29 @@ export const actions: Actions = {
 	deleteProperty: async ({ request, params, locals }) => {
 		const form = await request.formData();
 		const propertyId = form.get('propertyId') as string;
-		await admin
+		const { error: deleteError } = await admin
 			.from('properties')
 			.delete()
 			.eq('id', propertyId)
 			.eq('customer_id', params.id)
 			.eq('org_id', locals.user!.org_id);
+		if (deleteError) {
+			return fail(409, {
+				error: 'Could not delete the property. It may still have visits or service plans.'
+			});
+		}
 	},
 	deleteCustomer: async ({ params, locals }) => {
-		await admin.from('customers').delete().eq('id', params.id).eq('org_id', locals.user!.org_id);
+		const { error: deleteError } = await admin
+			.from('customers')
+			.delete()
+			.eq('id', params.id)
+			.eq('org_id', locals.user!.org_id);
+		if (deleteError) {
+			return fail(409, {
+				error: 'Could not delete the customer. Their properties may still have visits or plans.'
+			});
+		}
 		throw redirect(303, '/customers');
 	}
 };

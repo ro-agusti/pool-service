@@ -8,7 +8,6 @@
 
 	let selectedVisitId = $state<string | null>(null);
 
-	/** "Add to today" from the map: submit that visit's card form. */
 	function moveFromMap(visitId: string) {
 		selectedVisitId = visitId;
 		const form = document.getElementById(`move-form-${visitId}`);

@@ -1,4 +1,3 @@
-<!-- "New technician" form. Posts to `?/createTechnician` of the team page; closes on success. -->
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import AddressInput from '$lib/components/forms/AddressInput.svelte';

@@ -1,10 +1,12 @@
-// src/routes/(app)/customers/[id]/properties/[propertyId]/plans/[planId]/edit/+page.server.ts
 import { redirect, fail, error } from '@sveltejs/kit';
 import { belongsToOrg } from '$lib/server/guards';
 import type { Actions, PageServerLoad } from './$types';
 import { supabaseAdmin as admin } from '$lib/server/supabase-admin';
-import { generatePlanVisits } from '$lib/server/visits';
-import { todayISO } from '$lib/utils/dates';
+import {
+	deleteUpcomingPlanVisits,
+	moveUpcomingPlanVisits,
+	regeneratePlanVisits
+} from '$lib/server/visits';
 import { kmBetween } from '$lib/utils/geo';
 
 export const load: PageServerLoad = async ({ locals, params }) => {
@@ -47,7 +49,6 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 };
 
 export const actions: Actions = {
-	// params.planId / params.propertyId are verified to belong to the user's org in hooks.server.ts
 	update: async ({ request, params, locals }) => {
 		const orgId = locals.user!.org_id;
 		const form = await request.formData();
@@ -67,70 +68,73 @@ export const actions: Actions = {
 			return fail(400, { error: 'Invalid technician' });
 		}
 
+		const { data: before } = await admin
+			.from('service_plans')
+			.select(
+				'id, property_id, technician_id, recurrence, preferred_day_of_week, preferred_time, start_date, active'
+			)
+			.eq('id', params.planId)
+			.eq('property_id', params.propertyId)
+			.eq('org_id', orgId)
+			.maybeSingle();
+		if (!before) error(404, 'Plan not found');
+
+		const changes = {
+			recurrence,
+			preferred_day_of_week,
+			preferred_time,
+			active,
+			notes,
+			pool_equipment,
+			technician_id
+		};
 		const { error: err } = await admin
 			.from('service_plans')
-			.update({
-				recurrence,
-				preferred_day_of_week,
-				preferred_time,
-				active,
-				notes,
-				pool_equipment,
-				technician_id
-			})
+			.update(changes)
 			.eq('id', params.planId)
 			.eq('org_id', orgId);
-
 		if (err) return fail(400, { error: err.message });
 
-		const todayStr = todayISO();
+		const scheduleChanged =
+			before.recurrence !== recurrence ||
+			before.preferred_day_of_week !== preferred_day_of_week ||
+			before.preferred_time?.slice(0, 5) !== preferred_time.slice(0, 5);
 
-		await admin
-			.from('visits')
-			.delete()
-			.eq('service_plan_id', params.planId)
-			.eq('status', 'pending')
-			.gte('scheduled_date', todayStr);
-
-		if (active) {
-			const { data: currentPlan } = await admin
-				.from('service_plans')
-				.select('start_date')
-				.eq('id', params.planId)
-				.single();
-
-			if (currentPlan) {
-				await generatePlanVisits({
-					planId: params.planId,
-					propertyId: params.propertyId,
-					orgId,
-					technicianId: technician_id,
-					recurrence,
-					dayOfWeek: preferred_day_of_week,
-					time: preferred_time,
-					startDate: currentPlan.start_date
-				});
-			}
+		if (!active) {
+			await deleteUpcomingPlanVisits(params.planId, orgId);
+		} else if (!before.active || scheduleChanged) {
+			await regeneratePlanVisits({ ...before, ...changes }, orgId);
+		} else {
+			await moveUpcomingPlanVisits(
+				locals.user!,
+				params.planId,
+				before.technician_id,
+				technician_id,
+				'Plan technician changed'
+			);
 		}
 
 		throw redirect(303, `/customers/${params.id}/properties/${params.propertyId}`);
 	},
 
 	delete: async ({ params, locals }) => {
-		const todayStr = todayISO();
+		const { data: plan } = await admin
+			.from('service_plans')
+			.select('id')
+			.eq('id', params.planId)
+			.eq('property_id', params.propertyId)
+			.eq('org_id', locals.user!.org_id)
+			.maybeSingle();
+		if (!plan) error(404, 'Plan not found');
 
-		await admin
-			.from('visits')
-			.delete()
-			.eq('service_plan_id', params.planId)
-			.eq('status', 'pending')
-			.gte('scheduled_date', todayStr);
+		await deleteUpcomingPlanVisits(params.planId, locals.user!.org_id);
 
-		await admin
+		const { error: planError } = await admin
 			.from('service_plans')
 			.delete()
 			.eq('id', params.planId)
 			.eq('org_id', locals.user!.org_id);
+		if (planError) return fail(500, { error: 'Could not delete the plan.' });
 
 		throw redirect(303, `/customers/${params.id}/properties/${params.propertyId}`);
 	}

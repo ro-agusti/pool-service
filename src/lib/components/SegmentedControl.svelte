@@ -1,9 +1,7 @@
-<!-- Row of toggle buttons for picking one option (e.g. Active / Inactive / All). -->
 <script lang="ts" generics="T extends string">
 	interface Props {
 		options: readonly { value: T; label: string }[];
 		value: T;
-		/** Accessible name of the group. */
 		label: string;
 		class?: string;
 	}

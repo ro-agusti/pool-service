@@ -1,4 +1,3 @@
-<!-- A titled list of products (services or chemicals) with inline editing. -->
 <script lang="ts">
 	import ProductEditForm from './ProductEditForm.svelte';
 	import ProductRow from './ProductRow.svelte';
@@ -8,9 +7,7 @@
 		title: string;
 		emptyText: string;
 		products: Product[];
-		/** Comma-separated ids of all products in display order. */
 		allIds: string;
-		/** Product being edited (shared across lists so only one is open). */
 		editingId: string | null;
 		class?: string;
 	}

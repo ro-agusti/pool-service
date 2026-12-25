@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { onMount } from 'svelte';
-	import type { PageData } from './$types';
+	import type { ActionData, PageData } from './$types';
 	import type { WaterParamKey } from '$lib/database';
 	import {
 		WATER_PARAMS,
@@ -16,7 +16,7 @@
 	import ChemicalsAdded from '$lib/components/checklist/ChemicalsAdded.svelte';
 	import PhotoUploader from '$lib/components/checklist/PhotoUploader.svelte';
 
-	let { data }: { data: PageData } = $props();
+	let { data, form }: { data: PageData; form: ActionData } = $props();
 	let {
 		visit,
 		checklist,
@@ -45,7 +45,6 @@
 			tasksChecked = new Set(checklist.tasks_completed);
 		}
 
-		// Every catalog chemical gets a line (prefilled if saved), then saved custom chemicals.
 		const saved = checklist?.chemicals_added ?? [];
 		const savedById = new Map(saved.map((c) => [c.product_id, c]));
 		chemLines = [
@@ -142,7 +141,6 @@
 
 			<PhotoUploader visitId={visit.id} initialPhotos={checklist?.photos ?? []} />
 
-			<!-- Notes -->
 			<div class="bg-card border border-border rounded-xl p-4">
 				<label for="notes" class="block text-sm font-medium text-text mb-2">Notes</label>
 				<textarea
@@ -162,6 +160,10 @@
 					<span class="text-sm font-medium text-text">Total</span>
 					<span class="text-lg font-bold text-primary">${grandTotal.toFixed(2)}</span>
 				</div>
+			{/if}
+
+			{#if form?.error}
+				<p class="text-sm text-danger" role="alert">{form.error}</p>
 			{/if}
 
 			<button

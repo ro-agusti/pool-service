@@ -11,7 +11,7 @@ ClearWave is a mobile-first SaaS app built for small pool cleaning businesses (1
 Most field service tools are built for enterprise. ClearWave is built for the technician in the field:
 
 - **Simple** — designed to be used with one hand, on the go
-- **AI-powered** — chemical recommendations and day optimization via Claude API
+- **Smart suggestions** — dosing recommendations from water tests and a "what next?" button for the day
 - **Route-optimized** — Google Routes API reorders your day in real time
 - **Nearby visits** — suggests visits from upcoming days that are close to your route
 - **Invoicing** — auto-generates invoices from checklist data (chemicals + services)
@@ -21,17 +21,16 @@ Most field service tools are built for enterprise. ClearWave is built for the te
 
 ## Tech stack
 
-| Layer              | Technology                            |
-| ------------------ | ------------------------------------- |
-| Frontend + Backend | SvelteKit 5 (Svelte 5 Runes)          |
-| Database + Auth    | Supabase (PostgreSQL + RLS)           |
-| Styling            | Tailwind CSS v4                       |
-| Deploy             | Cloudflare Pages                      |
-| Maps + Routes      | Google Maps API + Routes API          |
-| AI                 | Claude API (claude-sonnet-4-20250514) |
-| Storage            | Supabase Storage                      |
-| PDF                | jsPDF + autotable                     |
-| Cron               | Supabase Edge Functions + pg_cron     |
+| Layer              | Technology                        |
+| ------------------ | --------------------------------- |
+| Frontend + Backend | SvelteKit 5 (Svelte 5 Runes)      |
+| Database + Auth    | Supabase (PostgreSQL + RLS)       |
+| Styling            | Tailwind CSS v4                   |
+| Deploy             | Cloudflare Pages                  |
+| Maps + Routes      | Google Maps API + Routes API      |
+| Storage            | Supabase Storage                  |
+| PDF                | jsPDF + autotable                 |
+| Cron               | Supabase Edge Functions + pg_cron |
 
 ---
 
@@ -75,7 +74,7 @@ Most field service tools are built for enterprise. ClearWave is built for the te
 - Tasks from product catalog (services)
 - Water test: pH, free chlorine, alkalinity, stabiliser, salt, calcium hardness
 - Live color indicators (green/amber/red) against ideal ranges
-- AI chemical recommendations (Claude API) based on test results + pool volume
+- Dosing recommendations based on test results + pool volume
 - Chemicals added with quantity and real-time price calculation
 - Custom chemicals with manual pricing
 - Photo upload (Supabase Storage)
@@ -87,7 +86,7 @@ Most field service tools are built for enterprise. ClearWave is built for the te
 - Daily map with visit pins and status colors
 - One-tap route optimization (Google Routes API)
 - Navigate to each property via Google Maps
-- AI "What should I do next?" button (Claude API)
+- "What should I do next?" button: next stop, or a nearby overdue visit
 - Nearby visits — find pending visits in the next 3 days within 20km of your route
 
 ### Invoicing
@@ -138,7 +137,6 @@ src/
 │   │       ├── products/
 │   │       └── team/
 │   └── api/
-│       ├── ai-day/         ← Claude: day optimizer
 │       └── xero/           ← OAuth connect + callback
 ├── lib/
 │   ├── components/         ← StatusBadge, shared form components
@@ -183,7 +181,6 @@ PUBLIC_SUPABASE_URL=https://xxxx.supabase.co
 PUBLIC_SUPABASE_ANON_KEY=eyJhbGc...
 SUPABASE_SERVICE_ROLE_KEY=eyJhbGc...
 PUBLIC_GOOGLE_MAPS_KEY=AIza...
-ANTHROPIC_API_KEY=sk-ant-...
 ```
 
 ---

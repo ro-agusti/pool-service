@@ -1,4 +1,3 @@
-<!-- "Everything in one app": the four main features. -->
 <script lang="ts">
 	import checklistImg from '$lib/assets/landing/checklist.png';
 	import invoiceImg from '$lib/assets/landing/invoice.png';
@@ -6,8 +5,6 @@
 	import visitsImg from '$lib/assets/landing/visits.png';
 	import FeatureRow, { type Feature } from './FeatureRow.svelte';
 
-	// An "Offline" feature (works without signal, syncs later, installable) is left out until the
-	// PWA is complete.
 	const features: Feature[] = [
 		{
 			tag: 'AI Route',

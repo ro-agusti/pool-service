@@ -7,7 +7,6 @@
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 	let { orgSettings } = $derived(data);
 
-	// Start in the form the first time, when there are no settings yet.
 	// svelte-ignore state_referenced_locally
 	let editing = $state(!orgSettings);
 </script>

@@ -1,4 +1,3 @@
-<!-- Xero "X" square. -->
 <script lang="ts">
 	let { size = 'md', title }: { size?: 'sm' | 'md' | 'lg'; title?: string } = $props();
 

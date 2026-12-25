@@ -1,4 +1,3 @@
-<!-- Properties whose active service plan is assigned to the technician. -->
 <script lang="ts">
 	import Icon from '$lib/components/Icon.svelte';
 	import { WEEKDAYS_SHORT } from '$lib/constants';

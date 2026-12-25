@@ -1,11 +1,9 @@
-<!-- Centered auth screen: ClearWave logo, subtitle, a card with the form, and a footer line. -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 
 	interface Props {
 		subtitle: string;
 		children: Snippet;
-		/** Line under the card, e.g. "Don't have an account? Sign up". */
 		footer: Snippet;
 	}
 

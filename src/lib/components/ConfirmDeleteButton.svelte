@@ -1,16 +1,10 @@
-<!--
-	Trash button that asks "Sure? Yes / No" before posting to `action` with `fields` as hidden
-	inputs.
--->
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import Icon from './Icon.svelte';
 
 	interface Props {
 		action: string;
-		/** Hidden inputs sent with the form. */
 		fields?: Record<string, string>;
-		/** Tooltip / accessible label of the trash button. */
 		title: string;
 		size?: 'sm' | 'md';
 	}

@@ -1,4 +1,3 @@
-<!-- Business details form (logo, name, ABN, contact, address). Posts to `?/save`. -->
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import AuAddressFields from '$lib/components/forms/AuAddressFields.svelte';
@@ -6,21 +5,16 @@
 	import LogoUploader from './LogoUploader.svelte';
 
 	interface Props {
-		/** Current settings, or null the first time. */
 		org: InvoiceOrg | null;
-		/** Result of a failed save: message plus the submitted values. */
 		failure?: ({ error: string } & Partial<InvoiceOrg>) | null;
-		/** Shown only when there are saved settings to go back to. */
 		oncancel?: () => void;
 		onsaved: () => void;
 	}
 
 	let { org, failure, oncancel, onsaved }: Props = $props();
 
-	/** What the inputs show: the values from a failed save, else the saved settings. */
 	const values = $derived(failure ?? org);
 
-	// Initial value only; the uploader owns it while the form is open.
 	// svelte-ignore state_referenced_locally
 	let logoUrl = $state(failure?.logo_url ?? org?.logo_url ?? '');
 	let saving = $state(false);

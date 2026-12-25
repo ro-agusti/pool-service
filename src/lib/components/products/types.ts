@@ -1,5 +1,3 @@
-// Shared by the products settings components.
-
 export interface Product {
 	id: string;
 	name: string;
@@ -8,5 +6,4 @@ export interface Product {
 	is_chemical: boolean | null;
 }
 
-/** Units a product can be priced in. */
 export const PRODUCT_UNITS = ['unit', 'kg', 'g', 'L', 'mL', 'tab'] as const;

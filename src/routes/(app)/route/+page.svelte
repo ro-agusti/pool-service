@@ -8,13 +8,12 @@
 	import WeekStrip from '$lib/components/WeekStrip.svelte';
 	import OriginPicker from '$lib/components/route/OriginPicker.svelte';
 	import RouteMap from '$lib/components/route/RouteMap.svelte';
-	import AiNextStep from '$lib/components/route/AiNextStep.svelte';
+	import NextStep from '$lib/components/route/NextStep.svelte';
 	import RouteStopCard from '$lib/components/route/RouteStopCard.svelte';
 
 	let { data }: { data: PageData } = $props();
 	let { visits, route, routeVisits, selectedDate, today, backlog, weekDates } = $derived(data);
 
-	// Starts at the saved route origin; OriginPicker restores the session's choice on mount.
 	// svelte-ignore state_referenced_locally
 	let origin = $state<RouteOrigin | null>(
 		route?.origin_lat != null && route?.origin_lng != null
@@ -22,7 +21,6 @@
 			: null
 	);
 
-	/** The optimized route if there is one, otherwise the day's visits by scheduled time. */
 	let stops = $derived.by((): RouteStop[] => {
 		if (routeVisits.length) {
 			return routeVisits.flatMap((rv) =>
@@ -88,7 +86,7 @@
 	<RouteMap {origin} {stops} />
 
 	{#if visits.length > 0}
-		<AiNextStep {origin} {stops} backlog={backlog ?? []} {selectedDate} />
+		<NextStep {origin} {stops} backlog={backlog ?? []} {selectedDate} />
 
 		<form method="POST" action="?/optimizeRoute" class="mb-4">
 			<input type="hidden" name="date" value={selectedDate} />

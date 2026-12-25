@@ -1,4 +1,3 @@
-<!-- "Visit history" of a property with a status filter (select on mobile, buttons on desktop). -->
 <script lang="ts">
 	import CollapsibleSection from '$lib/components/CollapsibleSection.svelte';
 	import Icon from '$lib/components/Icon.svelte';

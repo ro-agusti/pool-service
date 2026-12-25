@@ -1,7 +1,3 @@
-<!--
-	Stroke icons used across the app (Feather style, 24×24 viewBox, `currentColor`).
-	Set the colour with a text-* class, or `stroke` for a fixed colour.
--->
 <script lang="ts" module>
 	export type IconName =
 		| 'chevron-left'
@@ -30,14 +26,14 @@
 		| 'settings'
 		| 'download'
 		| 'image'
-		| 'map';
+		| 'map'
+		| 'log-out';
 </script>
 
 <script lang="ts">
 	interface Props {
 		name: IconName;
 		size?: number;
-		/** Overrides `currentColor`. */
 		stroke?: string;
 		strokeWidth?: number;
 		class?: string;
@@ -178,5 +174,12 @@
 			x2="8"
 			y2="18"
 		/><line x1="16" y1="6" x2="16" y2="22" />
+	{:else if name === 'log-out'}
+		<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line
+			x1="21"
+			y1="12"
+			x2="9"
+			y2="12"
+		/>
 	{/if}
 </svg>

@@ -1,7 +1,3 @@
-<!--
-	A numbered stop of the day's route with ETA / drive time / distance and the next action
-	(Start, Continue, View checklist) plus a Navigate button.
--->
 <script lang="ts">
 	import Icon from '$lib/components/Icon.svelte';
 	import StatusBadge from '$lib/components/StatusBadge.svelte';

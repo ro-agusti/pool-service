@@ -1,8 +1,6 @@
-<!-- Invoice status pill: green paid, red overdue, amber otherwise. -->
 <script lang="ts">
 	interface Props {
 		status: string | null | undefined;
-		/** Prefix shown before the status, e.g. "$". */
 		prefix?: string;
 	}
 

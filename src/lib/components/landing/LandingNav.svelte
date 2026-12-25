@@ -1,4 +1,3 @@
-<!-- Sticky top bar of the landing page: logo, Log in, Get started. -->
 <nav
 	class="sticky top-0 z-50 bg-white/90 backdrop-blur-md border-b border-slate-200 px-6 h-[60px] flex items-center justify-between"
 >

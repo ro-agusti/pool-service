@@ -1,7 +1,3 @@
-<!--
-	Status actions for a team member: "Mark as away", "Deactivate account" (non-admins) and
-	"Reactivate". Posts to `?/markAway`, `?/deactivate` and `?/reactivate`.
--->
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import type { SubmitFunction } from '@sveltejs/kit';
@@ -13,10 +9,10 @@
 			name: string | null;
 			role: string;
 			status: MemberStatus;
+			awayPlanned: boolean;
 			away_from: string | null;
 			away_to: string | null;
 		};
-		/** Active plans that move to the admin on deactivation. */
 		assignedCount: number;
 	}
 
@@ -26,10 +22,8 @@
 	let showDeactivate = $state(false);
 	let awayFrom = $state('');
 	let awayTo = $state('');
-	/** Action currently submitting, for the button labels. */
 	let pending = $state<'markAway' | 'deactivate' | 'reactivate' | null>(null);
 
-	/** `use:enhance` that tracks `pending` and runs `after` once the page data is updated. */
 	function track(action: NonNullable<typeof pending>, after?: () => void): SubmitFunction {
 		return () => {
 			pending = action;
@@ -63,7 +57,7 @@
 	</div>
 {:else}
 	<div class="space-y-3">
-		{#if member.status !== 'away'}
+		{#if !member.awayPlanned}
 			<ExpandablePanel
 				bind:open={showAway}
 				icon="alert-circle"
@@ -134,7 +128,7 @@
 							<li>
 								· Reassign all {assignedCount} propert{assignedCount !== 1 ? 'ies' : 'y'} to you
 							</li>
-							<li>· Regenerate future visits under your name</li>
+							<li>· Move their upcoming visits to you (dates stay the same)</li>
 							<li>· Disable {member.name}'s login</li>
 						</ul>
 						<p class="text-xs text-muted mt-2">You can reactivate them later from this page.</p>

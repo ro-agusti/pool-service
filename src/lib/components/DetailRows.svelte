@@ -1,4 +1,3 @@
-<!-- Card of "label  value" rows; rows without a value are hidden. -->
 <script lang="ts" module>
 	export interface DetailRow {
 		label: string;
@@ -10,7 +9,6 @@
 <script lang="ts">
 	interface Props {
 		rows: DetailRow[];
-		/** Tailwind width class of the label column. */
 		labelWidth?: string;
 		class?: string;
 	}

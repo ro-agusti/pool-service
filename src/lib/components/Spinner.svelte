@@ -1,4 +1,3 @@
-<!-- Loading spinner in `currentColor`. -->
 <script lang="ts">
 	let { size = 16, class: className = '' }: { size?: number; class?: string } = $props();
 </script>

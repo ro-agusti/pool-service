@@ -1,14 +1,9 @@
-<!--
-	"Trend — last N visits": readings per parameter across visits with trend alerts. The current
-	visit's column is highlighted as "Today". Renders nothing with fewer than 2 points.
--->
 <script lang="ts">
 	import { WATER_PARAMS, trendAlerts, waterStatus, type WaterReadings } from '$lib/water';
 	import { formatDate } from '$lib/utils/format';
 	import TrendAlerts from './TrendAlerts.svelte';
 
 	interface Props {
-		/** Oldest → newest. */
 		points: { date: string; readings: WaterReadings | null; isCurrent: boolean }[];
 	}
 

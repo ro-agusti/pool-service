@@ -7,10 +7,12 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 	const fromCustomer =
 		url.searchParams.get('from') === 'customer' ? url.searchParams.get('propertyId') : null;
 
-	const { data: visit } = await locals.supabase
-		.from('visits')
-		.select(
-			`
+	const [{ data: visit }, { data: checklist }, { data: products }, { data: invoice }] =
+		await Promise.all([
+			locals.supabase
+				.from('visits')
+				.select(
+					`
       *,
       service_plans ( recurrence, preferred_day_of_week, pool_equipment ),
       properties (
@@ -19,91 +21,56 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
         customers ( id, name, phone, email )
       )
     `
-		)
-		.eq('id', params.id)
-		.single();
+				)
+				.eq('id', params.id)
+				.single(),
+			locals.supabase.from('visit_checklists').select('*').eq('visit_id', params.id).maybeSingle(),
+			locals.supabase
+				.from('products')
+				.select('id, name')
+				.eq('org_id', locals.user!.org_id)
+				.eq('active', true),
+			locals.supabase.from('invoices').select('id, status').eq('visit_id', params.id).maybeSingle()
+		]);
 
 	if (!visit) throw error(404, 'Visit not found');
 
-	// Full checklist for the current visit (not just id)
-	const { data: checklist } = await locals.supabase
-		.from('visit_checklists')
-		.select('*')
-		.eq('visit_id', params.id)
-		.maybeSingle();
-
-	// Products catalog to resolve task names from UUIDs
-	const { data: products } = await locals.supabase
-		.from('products')
-		.select('id, name')
-		.eq('org_id', locals.user!.org_id)
-		.eq('active', true);
-
-	// Last visit for the "last visit" banner (visits before this one, completed)
-	const { data: lastVisit } = await locals.supabase
+	const { data: previous } = await locals.supabase
 		.from('visits')
-		.select('id, scheduled_date, scheduled_time')
+		.select(
+			'id, scheduled_date, scheduled_time, visit_checklists ( ph, chlorine, alkalinity, stabiliser, salt, calcium_hardness )'
+		)
 		.eq('property_id', visit.property_id)
 		.eq('status', 'completed')
 		.lt('scheduled_date', visit.scheduled_date)
 		.order('scheduled_date', { ascending: false })
-		.limit(1)
-		.maybeSingle();
+		.limit(3);
 
-	// Last 3 completed visits (excluding current) with their checklists for trend chart
-	// Only fetch if the current visit is completed and has a checklist
-	let visitHistory: Array<{
-		id: string;
-		scheduled_date: string;
-		visit_checklists: Array<{
-			ph: number | null;
-			chlorine: number | null;
-			alkalinity: number | null;
-			stabiliser: number | null;
-			salt: number | null;
-			calcium_hardness: number | null;
-		}>;
-	}> = [];
+	const lastVisit = previous?.[0]
+		? {
+				id: previous[0].id,
+				scheduled_date: previous[0].scheduled_date,
+				scheduled_time: previous[0].scheduled_time
+			}
+		: null;
 
-	if (visit.status === 'completed' && checklist) {
-		const { data: history } = await locals.supabase
-			.from('visits')
-			.select(
-				`
-        id,
-        scheduled_date,
-        visit_checklists ( ph, chlorine, alkalinity, stabiliser, salt, calcium_hardness )
-      `
-			)
-			.eq('property_id', visit.property_id)
-			.eq('status', 'completed')
-			.neq('id', params.id)
-			.lt('scheduled_date', visit.scheduled_date)
-			.order('scheduled_date', { ascending: false })
-			.limit(3);
+	const visitHistory =
+		visit.status === 'completed' && checklist
+			? (previous ?? [])
+					.map(({ id, scheduled_date, visit_checklists }) => ({
+						id,
+						scheduled_date,
+						visit_checklists: visit_checklists ? [visit_checklists] : []
+					}))
+					.filter((v) => v.visit_checklists.length > 0)
+			: [];
 
-		// Supabase returns visit_checklists as object (1-to-1), not array — normalize it
-		visitHistory = (history ?? [])
-			.map((v) => ({
-				...v,
-				visit_checklists: v.visit_checklists ? [v.visit_checklists] : []
-			}))
-			.filter((v) => v.visit_checklists.length > 0);
-	}
-
-	const { data: invoice } = await locals.supabase
-		.from('invoices')
-		.select('id, status')
-		.eq('visit_id', params.id)
-		.maybeSingle();
-
-	// Build a name lookup map from products
 	const productMap = Object.fromEntries((products ?? []).map((p) => [p.id, p.name]));
 
 	return {
 		visit,
 		checklist: checklist ?? null,
-		lastVisit: lastVisit ?? null,
+		lastVisit,
 		visitHistory,
 		productMap,
 		user: locals.user,

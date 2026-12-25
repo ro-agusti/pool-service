@@ -1,7 +1,3 @@
-<!--
-	Selected property on the map: current technician and plan, and a form to reassign the plan.
-	Posts to `?/reassignTechnician`.
--->
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import Icon from '$lib/components/Icon.svelte';
@@ -20,13 +16,11 @@
 		technicians: { id: string; name: string | null }[];
 		colors: Record<string, string>;
 		onclose: () => void;
-		/** After the plan was reassigned. */
 		onreassigned: () => void;
 	}
 
 	let { property, technicians, colors, onclose, onreassigned }: Props = $props();
 
-	// Initial value only; the select owns it (the panel is remounted per property).
 	// svelte-ignore state_referenced_locally
 	let techId = $state(property.technician_id ?? '');
 	let saving = $state(false);

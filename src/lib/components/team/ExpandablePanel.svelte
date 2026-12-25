@@ -1,15 +1,12 @@
-<!-- Card with an icon/title/subtitle header that expands to show its content. -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import Icon, { type IconName } from '$lib/components/Icon.svelte';
 
 	interface Props {
 		icon: IconName;
-		/** Icon stroke colour (hex). */
 		iconColor: string;
 		title: string;
 		subtitle: string;
-		/** Red border and title for destructive actions. */
 		danger?: boolean;
 		open?: boolean;
 		children: Snippet;

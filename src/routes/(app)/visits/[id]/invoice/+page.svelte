@@ -54,12 +54,12 @@
 		</div>
 	{/if}
 
-	{#if form?.xeroError}
+	{#if form?.xeroError || form?.error}
 		<div
 			class="mb-4 flex items-center gap-2 rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700"
 		>
 			<Icon name="alert-circle" />
-			{form.xeroError}
+			{form.xeroError ?? form.error}
 		</div>
 	{/if}
 

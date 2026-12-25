@@ -1,4 +1,3 @@
-<!-- A property in the customer page: address, pool, active plan, and admin edit/delete. -->
 <script lang="ts">
 	import ConfirmDeleteButton from '$lib/components/ConfirmDeleteButton.svelte';
 	import Icon from '$lib/components/Icon.svelte';

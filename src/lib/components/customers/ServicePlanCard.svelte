@@ -1,6 +1,6 @@
-<!-- A service plan: recurrence, day/time, technician, equipment, notes, with edit and delete. -->
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import FormError from '$lib/components/FormError.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import { WEEKDAYS } from '$lib/constants';
 	import type { PoolEquipment } from '$lib/database';
@@ -17,11 +17,13 @@
 			pool_equipment: PoolEquipment | null;
 			notes: string | null;
 		};
-		/** `/customers/<id>/properties/<id>/plans/<id>` */
 		planHref: string;
+		isAdmin: boolean;
 	}
 
-	let { plan, planHref }: Props = $props();
+	let { plan, planHref, isAdmin }: Props = $props();
+
+	let deleteError = $state<string | null>(null);
 
 	const equipment = $derived(
 		[
@@ -59,22 +61,41 @@
 			>
 				{plan.active ? 'Active' : 'Inactive'}
 			</span>
-			<a
-				href="{planHref}/edit"
-				aria-label="Edit plan"
-				class="p-2 border border-border rounded-lg text-muted hover:text-text hover:bg-surface transition-colors"
-			>
-				<Icon name="edit" size={14} />
-			</a>
-			<form method="POST" action="{planHref}/edit?/delete" use:enhance>
-				<button
-					type="submit"
-					aria-label="Delete plan"
-					class="p-2 border border-border rounded-lg text-muted hover:text-danger hover:bg-red-50 transition-colors"
+			{#if isAdmin}
+				<a
+					href="{planHref}/edit"
+					aria-label="Edit plan"
+					class="p-2 border border-border rounded-lg text-muted hover:text-text hover:bg-surface transition-colors"
 				>
-					<Icon name="trash" size={14} />
-				</button>
-			</form>
+					<Icon name="edit" size={14} />
+				</a>
+				<form
+					method="POST"
+					action="{planHref}/edit?/delete"
+					use:enhance={() => {
+						deleteError = null;
+						return async ({ result, update }) => {
+							if (result.type === 'failure') {
+								deleteError =
+									(result.data?.error as string | undefined) ?? 'Could not delete the plan.';
+							} else if (result.type === 'error') {
+								deleteError = 'Could not delete the plan.';
+							} else {
+								await update();
+							}
+						};
+					}}
+				>
+					<button
+						type="submit"
+						aria-label="Delete plan"
+						class="p-2 border border-border rounded-lg text-muted hover:text-danger hover:bg-red-50 transition-colors"
+					>
+						<Icon name="trash" size={14} />
+					</button>
+				</form>
+			{/if}
 		</div>
 	</div>
+	<FormError message={deleteError} class="mt-2" />
 </div>

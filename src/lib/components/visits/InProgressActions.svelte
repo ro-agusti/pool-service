@@ -1,7 +1,3 @@
-<!--
-	Actions for an in-progress visit: fill/edit checklist, Complete, Skip (with reason).
-	Posts to `?/complete` and `?/skip` of the visit detail page.
--->
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import Icon from '$lib/components/Icon.svelte';
@@ -9,7 +5,6 @@
 	interface Props {
 		visitId: string;
 		hasChecklist: boolean;
-		/** Keep `from=route` on the links and actions. */
 		fromRoute: boolean;
 	}
 

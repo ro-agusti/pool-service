@@ -1,17 +1,15 @@
-// src/routes/(app)/customers/+page.server.ts
 import { fail } from '@sveltejs/kit';
 import type { PageServerLoad, Actions } from './$types';
 import { supabaseAdmin as admin } from '$lib/server/supabase-admin';
-import { getXeroToken } from '$lib/server/xero';
+import { fetchXeroCustomers } from '$lib/server/xero';
 
-// ── Load ──────────────────────────────────────────────────────────────────────
-
-/** The fields we read from Xero's GET /Contacts response. */
-interface XeroContact {
-	ContactID: string;
-	Name: string;
-	EmailAddress?: string;
-	Phones?: { PhoneType: string; PhoneNumber?: string }[];
+async function linkedXeroIds(orgId: string): Promise<Set<string>> {
+	const { data } = await admin
+		.from('customers')
+		.select('xero_contact_id')
+		.eq('org_id', orgId)
+		.not('xero_contact_id', 'is', null);
+	return new Set((data ?? []).flatMap((c) => (c.xero_contact_id ? [c.xero_contact_id] : [])));
 }
 
 export const load: PageServerLoad = async ({ locals, url }) => {
@@ -19,7 +17,6 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const isAdmin = locals.user?.role === 'admin';
 
 	if (!isAdmin) {
-		// Technicians only see customers they have visits for
 		const { data: visits } = await locals.supabase
 			.from('visits')
 			.select('properties(customer_id)')
@@ -27,7 +24,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		const customerIds = [
 			...new Set((visits ?? []).map((v) => v.properties?.customer_id).filter(Boolean))
 		];
-		if (customerIds.length === 0) return { customers: [], search, newXeroContacts: [] };
+		if (customerIds.length === 0) return { customers: [], search, xeroConnected: false };
 		let query = locals.supabase
 			.from('customers')
 			.select('id, name, email, phone, created_at, xero_contact_id')
@@ -35,7 +32,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			.order('name');
 		if (search) query = query.ilike('name', `%${search}%`);
 		const { data } = await query;
-		return { customers: data ?? [], search, newXeroContacts: [] };
+		return { customers: data ?? [], search, xeroConnected: false };
 	}
 
 	let customersQuery = locals.supabase
@@ -43,63 +40,30 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		.select('id, name, email, phone, created_at, xero_contact_id')
 		.order('name');
 	if (search) customersQuery = customersQuery.ilike('name', `%${search}%`);
-	const { data: customersData } = await customersQuery;
-	const customers = customersData ?? [];
 
-	// ── Poll Xero for new contacts (admin only) ───────────────────────────────
-	let newXeroContacts: Array<{
-		xeroId: string;
-		name: string;
-		email: string | null;
-		phone: string | null;
-	}> = [];
+	const [{ data: customers }, { data: integration }] = await Promise.all([
+		customersQuery,
+		admin
+			.from('integrations')
+			.select('id')
+			.eq('org_id', locals.user!.org_id)
+			.eq('provider', 'xero')
+			.maybeSingle()
+	]);
 
-	try {
-		const auth = await getXeroToken(locals.user!.org_id);
-
-		if (auth) {
-			// Fetch Xero contacts that are customers
-			const res = await fetch(
-				'https://api.xero.com/api.xro/2.0/Contacts?where=IsCustomer%3D%3Dtrue&summaryOnly=false',
-				{
-					headers: {
-						Authorization: `Bearer ${auth.token}`,
-						'Xero-tenant-id': auth.tenantId,
-						Accept: 'application/json'
-					}
-				}
-			);
-
-			if (res.ok) {
-				const data = await res.json();
-				const xeroContacts: XeroContact[] = data.Contacts ?? [];
-
-				// Get all xero_contact_ids already linked in ClearWave
-				const linkedIds = new Set(customers.map((c) => c.xero_contact_id).filter(Boolean));
-
-				// Find contacts in Xero not yet in ClearWave
-				newXeroContacts = xeroContacts
-					.filter((c) => !linkedIds.has(c.ContactID))
-					.map((c) => ({
-						xeroId: c.ContactID,
-						name: c.Name,
-						email: c.EmailAddress || null,
-						phone: c.Phones?.find((p) => p.PhoneType === 'MOBILE')?.PhoneNumber || null
-					}))
-					.slice(0, 50); // cap at 50 to avoid huge lists
-			}
-		}
-	} catch (e) {
-		// Xero polling failed silently — don't break the page
-		console.error('Xero contact poll failed:', e);
-	}
-
-	return { customers, search, newXeroContacts };
+	return { customers: customers ?? [], search, xeroConnected: !!integration };
 };
 
-// ── Actions ───────────────────────────────────────────────────────────────────
-
 export const actions: Actions = {
+	checkXero: async ({ locals }) => {
+		const contacts = await fetchXeroCustomers(locals.user!.org_id);
+		if (!contacts) {
+			return fail(502, { xeroError: 'Could not reach Xero. Check Settings → Integrations.' });
+		}
+		const linked = await linkedXeroIds(locals.user!.org_id);
+		return { newXeroContacts: contacts.filter((c) => !linked.has(c.xeroId)).slice(0, 50) };
+	},
+
 	importXeroContacts: async ({ locals, request }) => {
 		if (locals.user?.role !== 'admin') return fail(403, { error: 'Forbidden' });
 
@@ -115,17 +79,22 @@ export const actions: Actions = {
 		const emails = JSON.parse(emailsRaw) as Record<string, string | null>;
 		const phones = JSON.parse(phonesRaw) as Record<string, string | null>;
 
-		const rows = selected.map((xeroId) => ({
-			org_id: locals.user!.org_id,
-			name: names[xeroId] ?? 'Unknown',
-			email: emails[xeroId] ?? null,
-			phone: phones[xeroId] ?? null,
-			xero_contact_id: xeroId
-		}));
+		const linked = await linkedXeroIds(locals.user!.org_id);
+		const rows = [...new Set(selected)]
+			.filter((id) => !linked.has(id))
+			.map((xeroId) => ({
+				org_id: locals.user!.org_id,
+				name: names[xeroId] ?? 'Unknown',
+				email: emails[xeroId] ?? null,
+				phone: phones[xeroId] ?? null,
+				xero_contact_id: xeroId
+			}));
 
-		const { error } = await admin.from('customers').insert(rows);
-		if (error) return fail(500, { error: 'Could not import contacts' });
+		if (rows.length > 0) {
+			const { error } = await admin.from('customers').insert(rows);
+			if (error) return fail(500, { error: 'Could not import contacts' });
+		}
 
-		return { imported: selected.length };
+		return { imported: rows.length };
 	}
 };

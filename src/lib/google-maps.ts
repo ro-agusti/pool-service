@@ -1,7 +1,3 @@
-// Loads the Google Maps JS API (with the Places library) once per page session.
-// Every page with a map or address autocomplete goes through here, so the script
-// is never injected twice when navigating between them.
-
 import { PUBLIC_GOOGLE_MAPS_KEY } from '$env/static/public';
 
 const CALLBACK = '__onGoogleMapsLoaded';
@@ -27,7 +23,6 @@ export function loadGoogleMaps(): Promise<typeof google.maps> {
 	return pending;
 }
 
-/** The circle marker icon used on every map. */
 export function circleIcon(fillColor: string, scale = 14): google.maps.Symbol {
 	return {
 		path: google.maps.SymbolPath.CIRCLE,
@@ -39,7 +34,6 @@ export function circleIcon(fillColor: string, scale = 14): google.maps.Symbol {
 	};
 }
 
-/** Escapes text for use inside the HTML string of an InfoWindow. */
 export function escapeHtml(value: unknown): string {
 	return String(value ?? '')
 		.replace(/&/g, '&amp;')
@@ -49,7 +43,6 @@ export function escapeHtml(value: unknown): string {
 		.replace(/'/g, '&#39;');
 }
 
-/** A map position from nullable lat/lng columns, or null when either is missing. */
 export function latLng(p: {
 	lat: number | null;
 	lng: number | null;
@@ -57,7 +50,6 @@ export function latLng(p: {
 	return p.lat != null && p.lng != null ? { lat: p.lat, lng: p.lng } : null;
 }
 
-/** Opens Google Maps driving directions to a point in a new tab; does nothing without coordinates. */
 export function openDirections(target: {
 	lat: number | null;
 	lng: number | null;
@@ -85,15 +77,12 @@ const AU_STATE_ABBREVIATIONS: Record<string, string> = {
 };
 
 export interface AuAddress {
-	/** Street number and name only, e.g. '12 Smith St'. */
 	street: string;
 	suburb: string | null;
-	/** 'NSW', 'QLD'… */
 	state: string | null;
 	postcode: string | null;
 }
 
-/** Splits a Places result's address_components into street, suburb, state and postcode. */
 export function parseAuAddress(components: google.maps.GeocoderAddressComponent[]): AuAddress {
 	let number = '';
 	let route = '';
@@ -121,10 +110,8 @@ export function parseAuAddress(components: google.maps.GeocoderAddressComponent[
 	return address;
 }
 
-/** Default map centre (Sunshine Coast) when there is nothing to fit. */
 export const DEFAULT_CENTER: google.maps.LatLngLiteral = { lat: -26.65, lng: 153.09 };
 
-/** A map with the app's standard options: no POI/transit labels, no extra controls. */
 export function createMap(
 	el: HTMLElement,
 	center: google.maps.LatLngLiteral = DEFAULT_CENTER

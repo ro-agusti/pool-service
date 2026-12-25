@@ -39,19 +39,20 @@ Deno.serve(async (req) => {
 				.from('visits')
 				.select('scheduled_date')
 				.eq('service_plan_id', plan.id)
-				.eq('status', 'pending')
 				.order('scheduled_date', { ascending: false })
 				.limit(1)
 				.maybeSingle();
 
-			const lastDate = lastVisit?.scheduled_date ?? todayStr;
-
-			if (lastDate >= horizon) {
+			if (lastVisit && lastVisit.scheduled_date >= horizon) {
 				skipped++;
 				continue;
 			}
 
-			const generateFrom = lastDate > todayStr ? lastDate : todayStr;
+			const nextDate = lastVisit
+				? toStr(...addDays(...parseDate(lastVisit.scheduled_date), intervalDays(plan.recurrence)))
+				: todayStr;
+			const generateFrom =
+				plan.start_date && plan.start_date > nextDate ? plan.start_date : nextDate;
 			const visits = buildVisits(plan, generateFrom, horizon, todayStr);
 
 			if (visits.length > 0) {
@@ -80,8 +81,6 @@ Deno.serve(async (req) => {
 	});
 });
 
-// ─── Helpers ───────────────────────────────────────────────
-
 function dowOf(y: number, m: number, d: number): number {
 	const t = [0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4];
 	const yr = m < 3 ? y - 1 : y;
@@ -104,6 +103,15 @@ function addDays(y: number, m: number, d: number, days: number): [number, number
 			y++;
 		}
 	}
+	return [y, m, d];
+}
+
+function intervalDays(recurrence: string): number {
+	return recurrence === 'weekly' ? 7 : recurrence === 'fortnightly' ? 14 : 28;
+}
+
+function parseDate(date: string): [number, number, number] {
+	const [y, m, d] = date.split('-').map(Number);
 	return [y, m, d];
 }
 
@@ -139,17 +147,14 @@ function buildVisits(
 	until: string,
 	today: string
 ) {
-	const intervalDays =
-		plan.recurrence === 'weekly' ? 7 : plan.recurrence === 'fortnightly' ? 14 : 28;
+	const interval = intervalDays(plan.recurrence);
 	const effectiveEnd = plan.end_date && plan.end_date < until ? plan.end_date : until;
 
 	const [ty, tm, td] = today.split('-').map(Number);
 	const [fy, fm, fd] = from.split('-').map(Number);
 
-	// Punto de partida: el mayor entre from y today
 	let [cy, cm, cd] = compareDate(fy, fm, fd, ty, tm, td) >= 0 ? [fy, fm, fd] : [ty, tm, td];
 
-	// Avanzar al primer día que coincide con preferred_day_of_week
 	const offset = (plan.preferred_day_of_week - dowOf(cy, cm, cd) + 7) % 7;
 	if (offset > 0) [cy, cm, cd] = addDays(cy, cm, cd, offset);
 
@@ -167,7 +172,7 @@ function buildVisits(
 			scheduled_time: plan.preferred_time,
 			status: 'pending'
 		});
-		[cy, cm, cd] = addDays(cy, cm, cd, intervalDays);
+		[cy, cm, cd] = addDays(cy, cm, cd, interval);
 	}
 
 	return visits;

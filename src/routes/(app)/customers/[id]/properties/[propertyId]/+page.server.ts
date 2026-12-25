@@ -1,6 +1,6 @@
 import { error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
-import { supabaseAdmin as admin } from '$lib/server/supabase-admin';
+import { technicianNames } from '$lib/server/technicians';
 import { todayISO } from '$lib/utils/dates';
 
 export const load: PageServerLoad = async ({ locals, params }) => {
@@ -18,23 +18,16 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 		.eq('property_id', params.propertyId)
 		.order('created_at');
 
-	// Get technician names for all plans
-	const techIds = [...new Set((plansRaw ?? []).map((p) => p.technician_id).filter(Boolean))];
-	let techMap: Record<string, string | null> = {};
-	if (techIds.length > 0) {
-		const { data: techs } = await admin
-			.from('users')
-			.select('id, name')
-			.in('id', techIds as string[]);
-		techMap = Object.fromEntries((techs ?? []).map((t) => [t.id, t.name]));
-	}
+	const techMap = await technicianNames(
+		locals.user!.org_id,
+		(plansRaw ?? []).map((p) => p.technician_id)
+	);
 
 	const plans = (plansRaw ?? []).map((p) => ({
 		...p,
 		technician_name: techMap[p.technician_id] ?? null
 	}));
 
-	// Next pending visit
 	const { data: nextVisit } = await locals.supabase
 		.from('visits')
 		.select('id, scheduled_date, scheduled_time, status')
@@ -45,7 +38,6 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 		.limit(1)
 		.maybeSingle();
 
-	// Visit history
 	const { data: visitHistory } = await locals.supabase
 		.from('visits')
 		.select('id, scheduled_date, scheduled_time, status, skip_reason, type, invoices(status)')

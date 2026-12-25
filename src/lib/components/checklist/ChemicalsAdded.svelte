@@ -1,7 +1,3 @@
-<!--
-	Collapsible "Chemicals added": catalog chemicals (amount only) plus custom lines (name, amount,
-	unit, price). Submits `chemicals_added` (JSON, lines with a positive amount).
--->
 <script lang="ts">
 	import Icon from '$lib/components/Icon.svelte';
 	import { CHEMICAL_UNITS, chemLinesTotal, toChemicalsAdded, type ChemLine } from '$lib/water';

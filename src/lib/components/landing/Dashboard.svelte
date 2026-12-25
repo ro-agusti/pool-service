@@ -1,4 +1,3 @@
-<!-- Home for signed-in users: greeting and shortcuts to the main sections. -->
 <script lang="ts">
 	import Icon, { type IconName } from '$lib/components/Icon.svelte';
 

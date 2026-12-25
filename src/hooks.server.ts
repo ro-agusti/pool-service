@@ -1,21 +1,38 @@
 import { createClient } from '$lib/supabase/server';
 import { supabaseAdmin } from '$lib/server/supabase-admin';
-import { routeParamsBelongToOrg } from '$lib/server/guards';
+import { routeParamsBelongToOrg, visitAssignedTo } from '$lib/server/guards';
 import { error, json, redirect, type Handle, type RequestEvent } from '@sveltejs/kit';
 
-/** Route-id prefixes that only admins may use (pages, form actions and endpoints). */
 const ADMIN_ONLY = [
 	'/(app)/settings',
+	'/(app)/customers/new',
 	'/(app)/customers/map',
+	'/(app)/customers/[id]/edit',
+	'/(app)/customers/[id]/properties/new',
+	'/(app)/customers/[id]/properties/[propertyId]/edit',
+	'/(app)/customers/[id]/properties/[propertyId]/plans',
 	'/(app)/route/overview',
 	'/api/xero'
 ];
+
+const ADMIN_ONLY_ACTIONS: Record<string, string[]> = {
+	'/(app)/customers': ['checkXero', 'importXeroContacts'],
+	'/(app)/customers/[id]': ['deleteProperty', 'deleteCustomer'],
+	'/(app)/visits': ['rescheduleVisit']
+};
+
+function actionName(event: RequestEvent): string | null {
+	if (event.request.method !== 'POST') return null;
+	for (const key of event.url.searchParams.keys()) {
+		if (key.startsWith('/')) return key.slice(1);
+	}
+	return 'default';
+}
 
 function isApi(event: RequestEvent) {
 	return event.route.id?.startsWith('/api') ?? false;
 }
 
-/** Every (app) page/action and every /api endpoint requires a session. */
 function requiresAuth(event: RequestEvent) {
 	const id = event.route.id;
 	return !!id && (id.startsWith('/(app)') || id.startsWith('/api'));
@@ -23,7 +40,10 @@ function requiresAuth(event: RequestEvent) {
 
 function isAdminOnly(event: RequestEvent) {
 	const id = event.route.id;
-	return !!id && ADMIN_ONLY.some((prefix) => id === prefix || id.startsWith(prefix + '/'));
+	if (!id) return false;
+	if (ADMIN_ONLY.some((prefix) => id === prefix || id.startsWith(prefix + '/'))) return true;
+	const action = actionName(event);
+	return !!action && (ADMIN_ONLY_ACTIONS[id]?.includes(action) ?? false);
 }
 
 export const handle: Handle = async ({ event, resolve }) => {
@@ -46,15 +66,11 @@ export const handle: Handle = async ({ event, resolve }) => {
 			.select('id, org_id, role, name, email')
 			.eq('id', user.id)
 			.single();
-		// A profile without an org can't access anything: treat it as signed out.
 		event.locals.user = profile?.org_id ? { ...profile, org_id: profile.org_id } : null;
 	} else {
 		event.locals.user = null;
 	}
 
-	// ── Access control ─────────────────────────────────────────────────────────
-	// Layout `load` functions do NOT run for form actions or +server endpoints,
-	// so authorization has to happen here to cover every request.
 	if (requiresAuth(event)) {
 		const current = event.locals.user;
 
@@ -72,6 +88,15 @@ export const handle: Handle = async ({ event, resolve }) => {
 		if (!(await routeParamsBelongToOrg(event.route.id!, event.params, current.org_id))) {
 			if (isApi(event)) return json({ error: 'Not found' }, { status: 404 });
 			error(404, 'Not found');
+		}
+
+		if (
+			current.role !== 'admin' &&
+			event.request.method !== 'GET' &&
+			event.route.id!.startsWith('/(app)/visits/[id]') &&
+			!(await visitAssignedTo(event.params.id!, current.id, current.org_id))
+		) {
+			error(403, 'Forbidden');
 		}
 	}
 

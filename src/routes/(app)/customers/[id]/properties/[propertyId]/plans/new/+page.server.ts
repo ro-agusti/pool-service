@@ -1,4 +1,3 @@
-// src/routes/(app)/customers/[id]/properties/[propertyId]/plans/new/+page.server.ts
 import { redirect, fail } from '@sveltejs/kit';
 import { belongsToOrg } from '$lib/server/guards';
 import type { Actions, PageServerLoad } from './$types';
@@ -19,7 +18,6 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 		.eq('org_id', locals.user!.org_id)
 		.eq('active', true);
 
-	// Sort by distance to property if property has coordinates
 	const technicians = (rawTechs ?? [])
 		.map((t) => {
 			let distanceKm: number | null = null;
@@ -52,7 +50,6 @@ export const actions: Actions = {
 			chlorinator: (form.get('chlorinator') as string) || null
 		};
 
-		// params.propertyId is verified to belong to the user's org in hooks.server.ts
 		const orgId = locals.user!.org_id;
 		if (!(await belongsToOrg('users', technician_id, orgId))) {
 			return fail(400, { error: 'Invalid technician' });

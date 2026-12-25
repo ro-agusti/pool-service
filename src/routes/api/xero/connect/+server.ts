@@ -1,7 +1,7 @@
-// src/routes/api/xero/connect/+server.ts
 import { redirect } from '@sveltejs/kit';
 import { XERO_CLIENT_ID, XERO_REDIRECT_URI } from '$env/static/private';
 import type { RequestHandler } from './$types';
+import { XERO_STATE_COOKIE } from '$lib/server/xero';
 
 const XERO_SCOPES = [
 	'openid',
@@ -14,12 +14,19 @@ const XERO_SCOPES = [
 	'accounting.invoices.read'
 ].join(' ');
 
-export const GET: RequestHandler = async ({ locals }) => {
+export const GET: RequestHandler = async ({ locals, cookies }) => {
 	if (!locals.user || locals.user.role !== 'admin') {
 		throw redirect(303, '/settings');
 	}
 
-	const state = locals.user.org_id;
+	const state = crypto.randomUUID();
+	cookies.set(XERO_STATE_COOKIE, state, {
+		path: '/api/xero',
+		httpOnly: true,
+		secure: true,
+		sameSite: 'lax',
+		maxAge: 600
+	});
 
 	const params = new URLSearchParams({
 		response_type: 'code',

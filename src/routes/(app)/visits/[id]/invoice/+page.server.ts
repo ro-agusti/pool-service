@@ -1,8 +1,9 @@
 import { error, redirect, fail } from '@sveltejs/kit';
 import type { PageServerLoad, Actions } from './$types';
 import { supabaseAdmin as admin } from '$lib/server/supabase-admin';
-import { getXeroToken } from '$lib/server/xero';
+import { findOrCreateXeroContact, getXeroToken, xeroRequest } from '$lib/server/xero';
 import type { InvoiceLine, Tables } from '$lib/database';
+import { addDays } from '$lib/utils/dates';
 
 export const load: PageServerLoad = async ({ locals, params, url }) => {
 	const fromCustomer =
@@ -30,7 +31,6 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 		.eq('visit_id', params.id)
 		.maybeSingle();
 
-	// Check if Xero is connected for this org
 	const { data: integration } = await admin
 		.from('integrations')
 		.select('tenant_id, tenant_name')
@@ -38,7 +38,6 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 		.eq('provider', 'xero')
 		.maybeSingle();
 
-	// Invoice con snapshot completo
 	if (invoice?.lines_snapshot && invoice?.org_snapshot) {
 		const lines = invoice.lines_snapshot;
 		const total = lines.reduce((sum, l) => sum + l.total, 0);
@@ -53,7 +52,6 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 		};
 	}
 
-	// Invoice viejo sin snapshot
 	const { data: checklist } = await admin
 		.from('visit_checklists')
 		.select('tasks_completed, chemicals_added')
@@ -88,9 +86,31 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 	};
 };
 
-// ── Helpers ───────────────────────────────────────────────────────────────────
+function invoiceUrl(
+	visitId: string,
+	fromCustomer: FormDataEntryValue | null,
+	extra: Record<string, string> = {}
+): string {
+	const params = new URLSearchParams(extra);
+	if (typeof fromCustomer === 'string' && fromCustomer) {
+		params.set('from', 'customer');
+		params.set('customerId', fromCustomer);
+	}
+	const query = params.toString();
+	return `/visits/${visitId}/invoice${query ? `?${query}` : ''}`;
+}
 
-/** Invoice lines from a checklist: one per completed service + one per chemical added. */
+async function nextInvoiceNumber(orgId: string): Promise<number> {
+	const { data } = await admin
+		.from('invoices')
+		.select('invoice_number')
+		.eq('org_id', orgId)
+		.order('invoice_number', { ascending: false })
+		.limit(1)
+		.maybeSingle();
+	return (data?.invoice_number ?? 1000000) + 1;
+}
+
 function buildInvoiceLines(
 	checklist: Pick<Tables<'visit_checklists'>, 'tasks_completed' | 'chemicals_added'> | null,
 	products: Pick<Tables<'products'>, 'id' | 'name' | 'unit' | 'unit_price'>[]
@@ -117,20 +137,17 @@ function buildInvoiceLines(
 	return [...serviceLines, ...chemicalLines];
 }
 
-// ── Actions ───────────────────────────────────────────────────────────────────
-
 export const actions: Actions = {
 	create: async ({ params, locals, request }) => {
 		const form = await request.formData();
-		const fromCustomer = form.get('fromCustomer') as string | null;
-		const suffix = fromCustomer ? `?from=customer&customerId=${fromCustomer}` : '';
+		const back = invoiceUrl(params.id, form.get('fromCustomer'));
 
 		const { data: existing } = await admin
 			.from('invoices')
 			.select('id')
 			.eq('visit_id', params.id)
 			.maybeSingle();
-		if (existing) throw redirect(303, `/visits/${params.id}/invoice${suffix}`);
+		if (existing) throw redirect(303, back);
 
 		const { data: orgSettings } = await admin
 			.from('org_settings')
@@ -151,80 +168,46 @@ export const actions: Actions = {
 
 		const lines = buildInvoiceLines(checklist, products ?? []);
 
-		const { count } = await admin
-			.from('invoices')
-			.select('*', { count: 'exact', head: true })
-			.eq('org_id', locals.user!.org_id);
+		let insertError: { code: string } | null = null;
+		for (let attempt = 0; attempt < 3; attempt++) {
+			({ error: insertError } = await admin.from('invoices').insert({
+				org_id: locals.user!.org_id,
+				visit_id: params.id,
+				status: 'pending',
+				invoice_number: await nextInvoiceNumber(locals.user!.org_id),
+				org_snapshot: orgSettings ?? null,
+				lines_snapshot: lines
+			}));
+			if (insertError?.code !== '23505') break;
+		}
+		if (insertError) return fail(500, { error: 'Could not create the invoice. Please try again.' });
 
-		const invoice_number = 1000001 + (count ?? 0);
-
-		await admin.from('invoices').insert({
-			org_id: locals.user!.org_id,
-			visit_id: params.id,
-			status: 'pending',
-			invoice_number,
-			org_snapshot: orgSettings ?? null,
-			lines_snapshot: lines
-		});
-
-		throw redirect(303, `/visits/${params.id}/invoice${suffix}`);
+		throw redirect(303, back);
 	},
 
 	markPaid: async ({ params, locals, request }) => {
 		const form = await request.formData();
-		const fromCustomer = form.get('fromCustomer') as string | null;
-		const suffix = fromCustomer ? `?from=customer&customerId=${fromCustomer}` : '';
+		const back = invoiceUrl(params.id, form.get('fromCustomer'));
 
-		// Marcar como paid en ClearWave
-		const { data: invoice } = await admin
+		const { error: updateError } = await admin
 			.from('invoices')
 			.update({ status: 'paid', paid_at: new Date().toISOString() })
 			.eq('visit_id', params.id)
-			.select('id, xero_invoice_id')
-			.single();
+			.eq('org_id', locals.user!.org_id);
+		if (updateError) return fail(500, { error: 'Could not mark the invoice as paid.' });
 
-		// Si tiene xero_invoice_id, actualizar en Xero también
-		if (invoice?.xero_invoice_id) {
-			const auth = await getXeroToken(locals.user!.org_id);
-
-			if (auth) {
-				const res = await fetch(
-					`https://api.xero.com/api.xro/2.0/Invoices/${invoice.xero_invoice_id}`,
-					{
-						method: 'POST',
-						headers: {
-							Authorization: `Bearer ${auth.token}`,
-							'Xero-tenant-id': auth.tenantId,
-							'Content-Type': 'application/json',
-							Accept: 'application/json'
-						},
-						body: JSON.stringify({
-							Invoices: [
-								{
-									InvoiceID: invoice.xero_invoice_id,
-									Status: 'AUTHORISED'
-								}
-							]
-						})
-					}
-				);
-				const text = await res.text();
-				console.log('Xero markPaid →', res.status, text.slice(0, 200));
-			}
-		}
-
-		throw redirect(303, `/visits/${params.id}/invoice${suffix}`);
+		throw redirect(303, back);
 	},
 
 	syncXero: async ({ params, locals, request }) => {
 		const form = await request.formData();
-		const fromCustomer = form.get('fromCustomer') as string | null;
+		const fromCustomer = form.get('fromCustomer');
 
-		// 1. Get invoice + lines
 		const { data: invoice } = await admin
 			.from('invoices')
 			.select('*')
 			.eq('visit_id', params.id)
+			.eq('org_id', locals.user!.org_id)
 			.maybeSingle();
 
 		if (!invoice) return fail(400, { xeroError: 'Invoice not saved yet' });
@@ -232,124 +215,60 @@ export const actions: Actions = {
 
 		const lines = invoice.lines_snapshot ?? [];
 
-		// 2. Get visit + customer
 		const { data: visit } = await admin
 			.from('visits')
 			.select(`id, scheduled_date, org_id, properties(customers(id, name, email, xero_contact_id))`)
 			.eq('id', params.id)
+			.eq('org_id', locals.user!.org_id)
 			.single();
 
 		if (!visit) return fail(404, { xeroError: 'Visit not found' });
 
 		const customer = visit.properties?.customers;
 
-		// 3. Get valid Xero token
 		const auth = await getXeroToken(locals.user!.org_id);
 		if (!auth)
 			return fail(400, { xeroError: 'Xero not connected. Go to Settings → Integrations.' });
 
-		// Helper: xero fetch that always requests JSON
-		const xeroGet = async (url: string) => {
-			const res = await fetch(url, {
-				headers: {
-					Authorization: `Bearer ${auth.token}`,
-					'Xero-tenant-id': auth.tenantId,
-					Accept: 'application/json'
-				}
-			});
-			const text = await res.text();
-			try {
-				return { ok: res.ok, data: JSON.parse(text) };
-			} catch {
-				console.error('Xero GET parse error:', text);
-				return { ok: false, data: null };
-			}
-		};
-
-		const xeroPost = async (url: string, body: unknown, method = 'PUT') => {
-			const res = await fetch(url, {
-				method,
-				headers: {
-					Authorization: `Bearer ${auth.token}`,
-					'Xero-tenant-id': auth.tenantId,
-					'Content-Type': 'application/json',
-					Accept: 'application/json'
-				},
-				body: JSON.stringify(body)
-			});
-			const text = await res.text();
-			console.log(`Xero ${method} ${url} →`, res.status, text);
-			try {
-				return { ok: res.ok, status: res.status, data: JSON.parse(text) };
-			} catch {
-				return { ok: false, status: res.status, data: null };
-			}
-		};
-
-		// 4. Find or create contact
 		let xeroContactId = customer?.xero_contact_id ?? null;
-
 		if (!xeroContactId && customer) {
-			// Search by email
-			if (customer.email) {
-				const { ok, data } = await xeroGet(
-					`https://api.xero.com/api.xro/2.0/Contacts?where=EmailAddress%3D%3D%22${encodeURIComponent(customer.email)}%22`
-				);
-				if (ok && data?.Contacts?.length) xeroContactId = data.Contacts[0].ContactID;
-			}
-
-			// Search by name
-			if (!xeroContactId) {
-				const { ok, data } = await xeroGet(
-					`https://api.xero.com/api.xro/2.0/Contacts?where=Name%3D%3D%22${encodeURIComponent(customer.name)}%22`
-				);
-				if (ok && data?.Contacts?.length) xeroContactId = data.Contacts[0].ContactID;
-			}
-
-			// Create if still not found
-			if (!xeroContactId) {
-				const { ok, data } = await xeroPost('https://api.xero.com/api.xro/2.0/Contacts', {
-					Contacts: [{ Name: customer.name, EmailAddress: customer.email ?? undefined }]
-				});
-				if (ok) xeroContactId = data?.Contacts?.[0]?.ContactID ?? null;
-			}
-
+			xeroContactId = await findOrCreateXeroContact(auth, customer);
 			if (xeroContactId) {
 				await admin
 					.from('customers')
 					.update({ xero_contact_id: xeroContactId })
-					.eq('id', customer.id);
+					.eq('id', customer.id)
+					.eq('org_id', locals.user!.org_id);
 			}
 		}
 
 		if (!xeroContactId) return fail(500, { xeroError: 'Could not find or create contact in Xero' });
 
-		// 5. Create invoice in Xero
-		const dueDate = new Date(visit.scheduled_date);
-		dueDate.setDate(dueDate.getDate() + 14);
-		const dueDateStr = dueDate.toISOString().split('T')[0];
+		const dueDateStr = addDays(visit.scheduled_date, 14);
 
 		const {
 			ok,
 			status,
 			data: invoiceData
-		} = await xeroPost('https://api.xero.com/api.xro/2.0/Invoices', {
-			Invoices: [
-				{
-					Type: 'ACCREC',
-					InvoiceNumber: `CW-${invoice.invoice_number}`,
-					Contact: { ContactID: xeroContactId },
-					DueDate: dueDateStr,
-					Status: 'DRAFT',
-					//LineAmountTypes: 'EXCLUSIVE',
-					LineItems: lines.map((l) => ({
-						Description: l.name,
-						Quantity: l.qty,
-						UnitAmount: l.unit_price,
-						TaxType: 'OUTPUT'
-					}))
-				}
-			]
+		} = await xeroRequest<{ Invoices?: { InvoiceID: string }[] }>(auth, '/Invoices', {
+			method: 'PUT',
+			body: {
+				Invoices: [
+					{
+						Type: 'ACCREC',
+						InvoiceNumber: `CW-${invoice.invoice_number}`,
+						Contact: { ContactID: xeroContactId },
+						DueDate: dueDateStr,
+						Status: 'DRAFT',
+						LineItems: lines.map((l) => ({
+							Description: l.name,
+							Quantity: l.qty,
+							UnitAmount: l.unit_price,
+							TaxType: 'OUTPUT'
+						}))
+					}
+				]
+			}
 		});
 
 		if (!ok) return fail(500, { xeroError: `Xero rejected the invoice (${status})` });
@@ -357,13 +276,12 @@ export const actions: Actions = {
 		const xeroInvoiceId = invoiceData?.Invoices?.[0]?.InvoiceID;
 		if (!xeroInvoiceId) return fail(500, { xeroError: 'Xero did not return an invoice ID' });
 
-		// 6. Save xero_invoice_id back to ClearWave
 		await admin
 			.from('invoices')
 			.update({ xero_invoice_id: xeroInvoiceId, xero_synced_at: new Date().toISOString() })
-			.eq('id', invoice.id);
+			.eq('id', invoice.id)
+			.eq('org_id', locals.user!.org_id);
 
-		const suffix = fromCustomer ? `?from=customer&customerId=${fromCustomer}` : '';
-		throw redirect(303, `/visits/${params.id}/invoice${suffix}?xeroSuccess=1`);
+		throw redirect(303, invoiceUrl(params.id, fromCustomer, { xeroSuccess: '1' }));
 	}
 };
