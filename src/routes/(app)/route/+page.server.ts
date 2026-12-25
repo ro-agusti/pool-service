@@ -77,6 +77,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		.eq('technician_id', locals.user!.id)
 		.maybeSingle();
 
+	// org-scope-ok: `route` is the signed-in user's own, found just above
 	const { data: routeVisits } = route
 		? await admin
 				.from('route_visits')
@@ -254,6 +255,7 @@ async function saveRoute(
 	originLat: number | null,
 	originLng: number | null
 ) {
+	// org-scope-ok: saveRoute only gets locals.user, so these are its own routes
 	const { data: existing } = await admin
 		.from('routes')
 		.select('id')
@@ -262,11 +264,13 @@ async function saveRoute(
 		.maybeSingle();
 
 	if (existing) {
+		// org-scope-ok: `existing` is the user's own route, found just above
 		const { error: stopsError } = await admin
 			.from('route_visits')
 			.delete()
 			.eq('route_id', existing.id);
 		if (stopsError) error(500, 'Could not replace the route');
+		// org-scope-ok: `existing` is the user's own route, found just above
 		const { error: routeError } = await admin.from('routes').delete().eq('id', existing.id);
 		if (routeError) error(500, 'Could not replace the route');
 	}
@@ -288,6 +292,7 @@ async function saveRoute(
 	if (insertError || !route) error(500, 'Could not save the route');
 
 	if (routeVisits.length > 0) {
+		// org-scope-ok: `route` was just inserted with user.org_id
 		const { error: stopsError } = await admin
 			.from('route_visits')
 			.insert(routeVisits.map((rv) => ({ ...rv, route_id: route.id })));

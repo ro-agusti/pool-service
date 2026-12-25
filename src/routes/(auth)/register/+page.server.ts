@@ -35,6 +35,7 @@ export const actions: Actions = {
 
 		/** Undo the sign-up so the email can register again, then report the failure. */
 		const abort = async (message: string, orgId?: string) => {
+			// org-scope-ok: rolls back the organization this sign-up just created
 			if (orgId) await admin.from('organizations').delete().eq('id', orgId);
 			const { error: deleteError } = await admin.auth.admin.deleteUser(userId);
 			if (deleteError) console.error('Could not roll back sign-up', userId, deleteError);
@@ -51,6 +52,7 @@ export const actions: Actions = {
 			'-' +
 			Math.random().toString(36).slice(2, 8);
 
+		// org-scope-ok: creates the organization; there is no org_id yet
 		const { data: org, error: orgError } = await admin
 			.from('organizations')
 			.insert({ name, email, slug })

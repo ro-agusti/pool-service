@@ -102,6 +102,7 @@ export const actions: Actions = {
 			}));
 
 		if (rows.length > 0) {
+			// org-scope-ok: every row carries locals.user.org_id (built above)
 			const { error } = await admin.from('customers').insert(rows);
 			if (error) return fail(500, { error: 'Could not import contacts' });
 		}

@@ -11,7 +11,9 @@ configuration, not here.
 - **Scope every service-role query to the user's org.** Each `supabaseAdmin` query filters on
   `locals.user.org_id` with `.eq('org_id', …)`, or first verifies the id with `$lib/server/guards`
   (`belongsToOrg`, `allBelongToOrg`). Prefer `locals.supabase`, which respects RLS, when bypassing
-  RLS isn't needed. _(#1, 25e6100)_
+  RLS isn't needed. `tests/org-scope.test.ts` fails on a query that mentions neither `org_id`, a
+  route param (hooks already checked it) nor `locals.user.id`. When a query is safe some other way,
+  say why on the line above with `// org-scope-ok: <reason>`. _(#1, 25e6100, #14)_
 - **Never trust ids from forms or request bodies.** Ids such as `visitId`, `technicianId` or a
   product `id` are validated against the org before any write. `hooks.server.ts` only validates
   route params. _(#1)_
