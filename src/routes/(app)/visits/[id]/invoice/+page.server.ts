@@ -196,47 +196,19 @@ export const actions: Actions = {
 		throw redirect(303, back);
 	},
 
+	// Marks the invoice paid in ClearWave only. Recording the payment in Xero needs a bank
+	// account, so it's done in Xero by hand. (Setting the Xero invoice to AUTHORISED only
+	// approved it; it still showed as unpaid there.)
 	markPaid: async ({ params, locals, request }) => {
 		const form = await request.formData();
 		const back = invoiceUrl(params.id, form.get('fromCustomer'));
 
-		// Marcar como paid en ClearWave
-		const { data: invoice } = await admin
+		const { error: updateError } = await admin
 			.from('invoices')
 			.update({ status: 'paid', paid_at: new Date().toISOString() })
 			.eq('visit_id', params.id)
-			.select('id, xero_invoice_id')
-			.single();
-
-		// Si tiene xero_invoice_id, actualizar en Xero también
-		if (invoice?.xero_invoice_id) {
-			const auth = await getXeroToken(locals.user!.org_id);
-
-			if (auth) {
-				const res = await fetch(
-					`https://api.xero.com/api.xro/2.0/Invoices/${invoice.xero_invoice_id}`,
-					{
-						method: 'POST',
-						headers: {
-							Authorization: `Bearer ${auth.token}`,
-							'Xero-tenant-id': auth.tenantId,
-							'Content-Type': 'application/json',
-							Accept: 'application/json'
-						},
-						body: JSON.stringify({
-							Invoices: [
-								{
-									InvoiceID: invoice.xero_invoice_id,
-									Status: 'AUTHORISED'
-								}
-							]
-						})
-					}
-				);
-				const text = await res.text();
-				console.log('Xero markPaid →', res.status, text.slice(0, 200));
-			}
-		}
+			.eq('org_id', locals.user!.org_id);
+		if (updateError) return fail(500, { error: 'Could not mark the invoice as paid.' });
 
 		throw redirect(303, back);
 	},
