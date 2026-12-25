@@ -72,7 +72,7 @@ export async function updateVisits(
 		.in('id', ids);
 	if (updateError) error(500, 'Could not update visits');
 
-	await supabaseAdmin.from('visit_logs').insert(
+	const { error: logError } = await supabaseAdmin.from('visit_logs').insert(
 		(before as VisitSnapshot[]).map((v) => ({
 			visit_id: v.id,
 			org_id: actor.org_id,
@@ -86,6 +86,7 @@ export async function updateVisits(
 			reason: typeof reason === 'function' ? reason(v) : reason
 		}))
 	);
+	if (logError) error(500, 'Visits were updated, but the change could not be logged');
 
 	return ids;
 }
@@ -147,5 +148,7 @@ export async function generatePlanVisits(plan: PlanVisitsInput) {
 		date = addDays(date, interval);
 	}
 
-	if (visits.length > 0) await supabaseAdmin.from('visits').insert(visits);
+	if (visits.length === 0) return;
+	const { error: insertError } = await supabaseAdmin.from('visits').insert(visits);
+	if (insertError) error(500, 'Could not create the plan visits');
 }

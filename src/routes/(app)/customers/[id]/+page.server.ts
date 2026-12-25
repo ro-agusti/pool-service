@@ -1,4 +1,4 @@
-import { error, redirect } from '@sveltejs/kit';
+import { error, fail, redirect } from '@sveltejs/kit';
 import type { QueryData } from '@supabase/supabase-js';
 import type { Actions, PageServerLoad } from './$types';
 import { supabaseAdmin as admin } from '$lib/server/supabase-admin';
@@ -94,15 +94,29 @@ export const actions: Actions = {
 	deleteProperty: async ({ request, params, locals }) => {
 		const form = await request.formData();
 		const propertyId = form.get('propertyId') as string;
-		await admin
+		const { error: deleteError } = await admin
 			.from('properties')
 			.delete()
 			.eq('id', propertyId)
 			.eq('customer_id', params.id)
 			.eq('org_id', locals.user!.org_id);
+		if (deleteError) {
+			return fail(409, {
+				error: 'Could not delete the property. It may still have visits or service plans.'
+			});
+		}
 	},
 	deleteCustomer: async ({ params, locals }) => {
-		await admin.from('customers').delete().eq('id', params.id).eq('org_id', locals.user!.org_id);
+		const { error: deleteError } = await admin
+			.from('customers')
+			.delete()
+			.eq('id', params.id)
+			.eq('org_id', locals.user!.org_id);
+		if (deleteError) {
+			return fail(409, {
+				error: 'Could not delete the customer. Their properties may still have visits or plans.'
+			});
+		}
 		throw redirect(303, '/customers');
 	}
 };

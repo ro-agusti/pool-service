@@ -1,6 +1,6 @@
 import type { PageServerLoad, Actions } from './$types';
 import { PUBLIC_GOOGLE_MAPS_KEY } from '$env/static/public';
-import { redirect } from '@sveltejs/kit';
+import { error, redirect } from '@sveltejs/kit';
 import { supabaseAdmin as admin } from '$lib/server/supabase-admin';
 import type { Tables } from '$lib/database';
 import { nowMinutes, todayISO, weekOf } from '$lib/utils/dates';
@@ -260,11 +260,16 @@ async function saveRoute(
 		.maybeSingle();
 
 	if (existing) {
-		await admin.from('route_visits').delete().eq('route_id', existing.id);
-		await admin.from('routes').delete().eq('id', existing.id);
+		const { error: stopsError } = await admin
+			.from('route_visits')
+			.delete()
+			.eq('route_id', existing.id);
+		if (stopsError) error(500, 'Could not replace the route');
+		const { error: routeError } = await admin.from('routes').delete().eq('id', existing.id);
+		if (routeError) error(500, 'Could not replace the route');
 	}
 
-	const { data: route } = await admin
+	const { data: route, error: insertError } = await admin
 		.from('routes')
 		.insert({
 			org_id: user.org_id,
@@ -278,9 +283,12 @@ async function saveRoute(
 		.select('id')
 		.single();
 
-	if (route && routeVisits.length > 0) {
-		await admin
+	if (insertError || !route) error(500, 'Could not save the route');
+
+	if (routeVisits.length > 0) {
+		const { error: stopsError } = await admin
 			.from('route_visits')
 			.insert(routeVisits.map((rv) => ({ ...rv, route_id: route.id })));
+		if (stopsError) error(500, 'Could not save the route stops');
 	}
 }

@@ -43,6 +43,8 @@ export const actions: Actions = {
 		const unit_price = parseFloat(form.get('unit_price') as string);
 		const is_chemical = form.get('is_chemical') === 'true';
 
+		if (!name || isNaN(unit_price)) return fail(400, { error: 'Name and price are required' });
+
 		const { error } = await admin
 			.from('products')
 			.update({ name, unit, unit_price, is_chemical })
@@ -66,7 +68,7 @@ export const actions: Actions = {
 		if (swapIdx < 0 || swapIdx >= allIds.length) return { success: true };
 		[allIds[idx], allIds[swapIdx]] = [allIds[swapIdx], allIds[idx]];
 
-		await Promise.all(
+		const results = await Promise.all(
 			allIds.map((pid, i) =>
 				admin
 					.from('products')
@@ -75,6 +77,7 @@ export const actions: Actions = {
 					.eq('org_id', locals.user!.org_id)
 			)
 		);
+		if (results.some((r) => r.error)) return fail(500, { error: 'Could not reorder products.' });
 		return { success: true };
 	},
 
@@ -82,7 +85,12 @@ export const actions: Actions = {
 		const form = await request.formData();
 		const id = form.get('id') as string;
 
-		await admin.from('products').delete().eq('id', id).eq('org_id', locals.user!.org_id);
+		const { error } = await admin
+			.from('products')
+			.delete()
+			.eq('id', id)
+			.eq('org_id', locals.user!.org_id);
+		if (error) return fail(500, { error: 'Could not delete the product.' });
 		return { success: true };
 	}
 };
