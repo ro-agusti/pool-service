@@ -3,6 +3,7 @@ import { json } from '@sveltejs/kit';
 import { ANTHROPIC_API_KEY } from '$env/static/private';
 import type { RequestHandler } from './$types';
 import type { AiDayRequest, AiDaySuggestion } from '$lib/types/ai';
+import { createRateLimiter } from '$lib/server/rate-limit';
 
 const client = new Anthropic({ apiKey: ANTHROPIC_API_KEY });
 
@@ -15,6 +16,12 @@ const FALLBACK: AiDaySuggestion = {
 	lat: null,
 	lng: null
 };
+
+/** Each request is a paid Claude call: 10 per user every 10 minutes is plenty for a person. */
+const limiter = createRateLimiter(10, 10 * 60_000);
+
+/** Most stops a request may send; a day's route is far shorter. Keeps the prompt bounded. */
+const MAX_STOPS = 60;
 
 const nullable = (type: string) => ({ type: [type, 'null'] });
 
@@ -33,9 +40,18 @@ const SUGGESTION_SCHEMA = {
 	additionalProperties: false
 };
 
-export const POST: RequestHandler = async ({ request }) => {
+export const POST: RequestHandler = async ({ request, locals }) => {
+	if (!limiter.allow(locals.user!.id)) {
+		return json({ error: 'Too many requests. Try again in a few minutes.' }, { status: 429 });
+	}
+
 	const body = (await request.json().catch(() => null)) as AiDayRequest | null;
-	if (!body || !Array.isArray(body.visits) || !Array.isArray(body.backlog)) {
+	if (
+		!body ||
+		!Array.isArray(body.visits) ||
+		!Array.isArray(body.backlog) ||
+		body.visits.length + body.backlog.length > MAX_STOPS
+	) {
 		return json({ error: 'Invalid request' }, { status: 400 });
 	}
 	const { currentLat, currentLng, visits, backlog, currentTime } = body;
