@@ -3,8 +3,7 @@ import type { PageServerLoad, Actions } from './$types';
 import { fail, redirect } from '@sveltejs/kit';
 import { allBelongToOrg, belongsToOrg } from '$lib/server/guards';
 import { supabaseAdmin as admin } from '$lib/server/supabase-admin';
-import { generatePlanVisits } from '$lib/server/visits';
-import { todayISO } from '$lib/utils/dates';
+import { reassignPlan } from '$lib/server/visits';
 
 // ─── Load ─────────────────────────────────────────────────────────────────────
 export const load: PageServerLoad = async ({ locals }) => {
@@ -68,38 +67,9 @@ export const actions: Actions = {
 			return fail(400, { error: 'Invalid technician' });
 		}
 
-		const { data: plan } = await admin
-			.from('service_plans')
-			.select('*')
-			.eq('id', planId)
-			.eq('org_id', orgId)
-			.single();
-		if (!plan) return fail(404, { error: 'Plan not found' });
-
-		const { error: planError } = await admin
-			.from('service_plans')
-			.update({ technician_id: technicianId })
-			.eq('id', planId);
-		if (planError) return fail(500, { error: 'Could not reassign the plan.' });
-
-		const { error: visitsError } = await admin
-			.from('visits')
-			.delete()
-			.eq('service_plan_id', planId)
-			.eq('status', 'pending')
-			.gte('scheduled_date', todayISO());
-		if (visitsError) return fail(500, { error: 'Could not regenerate the visits.' });
-
-		await generatePlanVisits({
-			planId,
-			propertyId: plan.property_id,
-			orgId,
-			technicianId,
-			recurrence: plan.recurrence,
-			dayOfWeek: plan.preferred_day_of_week,
-			time: plan.preferred_time,
-			startDate: plan.start_date
-		});
+		if (!(await reassignPlan(locals.user!, planId, technicianId))) {
+			return fail(404, { error: 'Plan not found' });
+		}
 	},
 
 	applyAutoAssign: async ({ request, locals }) => {
@@ -116,40 +86,9 @@ export const actions: Actions = {
 			return fail(400, { error: 'Invalid technician' });
 		}
 
-		const todayStr = todayISO();
-
+		// Plans outside the org are skipped (reassignPlan returns false).
 		for (const rec of assignments) {
-			const { data: plan } = await admin
-				.from('service_plans')
-				.select('*')
-				.eq('id', rec.planId)
-				.eq('org_id', orgId)
-				.single();
-			if (!plan) continue;
-
-			const { error: planError } = await admin
-				.from('service_plans')
-				.update({ technician_id: rec.technicianId })
-				.eq('id', rec.planId);
-			if (planError) return fail(500, { error: 'Could not apply every assignment.' });
-			const { error: visitsError } = await admin
-				.from('visits')
-				.delete()
-				.eq('service_plan_id', rec.planId)
-				.eq('status', 'pending')
-				.gte('scheduled_date', todayStr);
-			if (visitsError) return fail(500, { error: 'Could not apply every assignment.' });
-
-			await generatePlanVisits({
-				planId: rec.planId,
-				propertyId: plan.property_id,
-				orgId,
-				technicianId: rec.technicianId,
-				recurrence: plan.recurrence,
-				dayOfWeek: plan.preferred_day_of_week,
-				time: plan.preferred_time,
-				startDate: plan.start_date
-			});
+			await reassignPlan(locals.user!, rec.planId, rec.technicianId, 'Auto-assigned zone');
 		}
 	}
 };
