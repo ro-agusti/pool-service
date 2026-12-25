@@ -5,11 +5,12 @@ organization (`org_id`). Users are `admin` or `technician`. Business timezone: `
 
 ## Before you finish any change
 
-Run all three and fix what they report. Don't hand back work that fails them:
+Run all four and fix what they report. Don't hand back work that fails them:
 
 ```sh
 npx svelte-kit sync && npx svelte-check --tsconfig ./tsconfig.json   # 0 errors
 npm run lint                                                         # prettier + eslint, exit 0
+npm test                                                             # vitest
 npx vite build
 ```
 
