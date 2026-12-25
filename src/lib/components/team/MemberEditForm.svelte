@@ -1,4 +1,4 @@
-<!-- "Edit details" form for a team member. Posts to `?/updateMember`; closes after saving. -->
+<!-- "Edit details" form for a team member. Posts to `?/updateMember`; closes after a successful save. -->
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import AddressInput from '$lib/components/forms/AddressInput.svelte';
@@ -42,10 +42,11 @@
 		action="?/updateMember"
 		use:enhance={() => {
 			saving = true;
-			return async ({ update }) => {
+			return async ({ result, update }) => {
 				await update();
 				saving = false;
-				onclose();
+				// Stay open on failure so the error shows next to what was typed.
+				if (result.type === 'success') onclose();
 			};
 		}}
 	>

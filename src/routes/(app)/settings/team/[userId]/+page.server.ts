@@ -1,5 +1,5 @@
 // src/routes/(app)/settings/team/[userId]/+page.server.ts
-import { error, redirect } from '@sveltejs/kit';
+import { error, fail, redirect } from '@sveltejs/kit';
 import { PUBLIC_GOOGLE_MAPS_KEY } from '$env/static/public';
 import type { PageServerLoad, Actions } from './$types';
 import { supabaseAdmin as admin } from '$lib/server/supabase-admin';
@@ -51,6 +51,26 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 	};
 };
 
+/** True for a 'YYYY-MM-DD' string. */
+const isISODate = (value: unknown): value is string =>
+	typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
+
+/** Coordinates for an address, or null when Google can't geocode it. */
+async function geocode(address: string): Promise<{ lat: number; lng: number } | null> {
+	try {
+		const res = await fetch(
+			`https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(address)}&key=${PUBLIC_GOOGLE_MAPS_KEY}`
+		);
+		const data = (await res.json()) as {
+			results?: { geometry?: { location?: { lat: number; lng: number } } }[];
+		};
+		return data.results?.[0]?.geometry?.location ?? null;
+	} catch (e) {
+		console.error('Geocoding failed:', e);
+		return null;
+	}
+}
+
 export const actions: Actions = {
 	updateMember: async ({ request, params }) => {
 		const form = await request.formData();
@@ -60,52 +80,44 @@ export const actions: Actions = {
 		const address = form.get('address') as string | null;
 		const workingDays = form.getAll('working_days').map(Number);
 
-		// Geocode address if provided
-		let lat: number | null = null;
-		let lng: number | null = null;
-		if (address) {
-			try {
-				const geoRes = await fetch(
-					`https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(address)}&key=${PUBLIC_GOOGLE_MAPS_KEY}`
-				);
-				const geoData = await geoRes.json();
-				if (geoData.results?.[0]?.geometry?.location) {
-					lat = geoData.results[0].geometry.location.lat;
-					lng = geoData.results[0].geometry.location.lng;
-				}
-			} catch (e) {
-				console.error('Geocoding failed:', e);
-			}
-		}
+		// No address clears the home location; an address Google can't place keeps the old one.
+		const coords = address ? await geocode(address) : { lat: null, lng: null };
 
-		await admin
+		const { error: updateError } = await admin
 			.from('users')
 			.update({
 				name,
 				phone,
 				email,
 				address,
-				lat,
-				lng,
+				...(coords && { lat: coords.lat, lng: coords.lng }),
 				working_days: workingDays.length > 0 ? workingDays : [1, 2, 3, 4, 5]
 			})
 			.eq('id', params.userId);
+		if (updateError) return fail(500, { error: 'Could not save the changes.' });
 
 		if (email) {
-			await admin.auth.admin.updateUserById(params.userId, { email });
+			const { error: authError } = await admin.auth.admin.updateUserById(params.userId, {
+				email
+			});
+			if (authError)
+				return fail(400, { error: `Could not change the login email: ${authError.message}` });
 		}
 	},
 
 	markAway: async ({ request, params, locals }) => {
 		const form = await request.formData();
-		const fromDate = form.get('fromDate') as string;
-		const toDate = form.get('toDate') as string;
+		const fromDate = form.get('fromDate');
+		const toDate = form.get('toDate');
+		if (!isISODate(fromDate) || !isISODate(toDate) || fromDate > toDate) {
+			return fail(400, { error: 'Choose a start date on or before the end date.' });
+		}
 
-		// Save away period on user
-		await admin
+		const { error: updateError } = await admin
 			.from('users')
 			.update({ away_from: fromDate, away_to: toDate })
 			.eq('id', params.userId);
+		if (updateError) return fail(500, { error: 'Could not save the away period.' });
 
 		// Skip all pending visits in the range
 		const { data: visitsToSkip } = await admin
@@ -153,8 +165,11 @@ export const actions: Actions = {
 			);
 		}
 
-		// Clear away period
-		await admin.from('users').update({ away_from: null, away_to: null }).eq('id', params.userId);
+		const { error: updateError } = await admin
+			.from('users')
+			.update({ away_from: null, away_to: null })
+			.eq('id', params.userId);
+		if (updateError) return fail(500, { error: 'Could not clear the away period.' });
 
 		throw redirect(303, `/settings/team/${params.userId}`);
 	},
@@ -163,6 +178,17 @@ export const actions: Actions = {
 		const adminId = locals.user!.id;
 		const today = todayISO();
 
+		// Only technicians can be deactivated (the page offers it for them only). This also stops
+		// an admin from locking themselves out.
+		const { data: member } = await admin
+			.from('users')
+			.select('role')
+			.eq('id', params.userId)
+			.single();
+		if (!member || member.role === 'admin') {
+			return fail(400, { error: 'Admins cannot be deactivated.' });
+		}
+
 		const { data: plans } = await admin
 			.from('service_plans')
 			.select('id, property_id, recurrence, preferred_day_of_week, preferred_time, start_date')
@@ -170,19 +196,21 @@ export const actions: Actions = {
 			.eq('active', true);
 
 		if (plans && plans.length > 0) {
-			await admin
+			const { error: plansError } = await admin
 				.from('service_plans')
 				.update({ technician_id: adminId })
 				.eq('technician_id', params.userId)
 				.eq('active', true);
+			if (plansError) return fail(500, { error: 'Could not reassign the service plans.' });
 
 			for (const plan of plans) {
-				await admin
+				const { error: deleteError } = await admin
 					.from('visits')
 					.delete()
 					.eq('service_plan_id', plan.id)
 					.eq('status', 'pending')
 					.gte('scheduled_date', today);
+				if (deleteError) return fail(500, { error: 'Could not regenerate the visits.' });
 
 				await generatePlanVisits({
 					planId: plan.id,
@@ -197,22 +225,46 @@ export const actions: Actions = {
 			}
 		}
 
-		await admin
+		// Upcoming one-off visits (not from a plan) would stay with someone who can't sign in.
+		const { data: oneOffs } = await admin
+			.from('visits')
+			.select('id')
+			.eq('technician_id', params.userId)
+			.is('service_plan_id', null)
+			.eq('status', 'pending')
+			.gte('scheduled_date', today);
+		await updateVisits(
+			locals.user!,
+			(oneOffs ?? []).map((v) => v.id),
+			{ technicianId: adminId },
+			'Technician deactivated'
+		);
+
+		const { error: updateError } = await admin
 			.from('users')
 			.update({ active: false, away_from: null, away_to: null })
 			.eq('id', params.userId);
-		await admin.auth.admin.updateUserById(params.userId, { ban_duration: '876600h' });
+		if (updateError) return fail(500, { error: 'Could not deactivate the account.' });
+
+		const { error: banError } = await admin.auth.admin.updateUserById(params.userId, {
+			ban_duration: '876600h'
+		});
+		if (banError) return fail(500, { error: 'Deactivated, but could not disable the login.' });
 
 		throw redirect(303, '/settings/team');
 	},
 
 	reactivate: async ({ params }) => {
-		await admin
+		const { error: updateError } = await admin
 			.from('users')
 			.update({ active: true, away_from: null, away_to: null })
 			.eq('id', params.userId);
+		if (updateError) return fail(500, { error: 'Could not reactivate the account.' });
 
-		await admin.auth.admin.updateUserById(params.userId, { ban_duration: 'none' });
+		const { error: banError } = await admin.auth.admin.updateUserById(params.userId, {
+			ban_duration: 'none'
+		});
+		if (banError) return fail(500, { error: 'Reactivated, but could not re-enable the login.' });
 
 		throw redirect(303, `/settings/team/${params.userId}`);
 	}
