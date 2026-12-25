@@ -43,6 +43,11 @@ export function addDays(date: string, days: number): string {
 	return format(d);
 }
 
+/** Whole days from `from` to `to` (negative when `to` is earlier). */
+export function daysBetween(from: string, to: string): number {
+	return Math.round((parse(to).getTime() - parse(from).getTime()) / 86_400_000);
+}
+
 /** Day of week with Monday = 0 … Sunday = 6. */
 export function dayOfWeek(date: string): number {
 	return (parse(date).getUTCDay() + 6) % 7;
