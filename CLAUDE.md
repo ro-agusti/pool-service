@@ -18,7 +18,7 @@ npx vite build
   including false "0 errors".
 - Format with `npx prettier --write <files>` (tabs, single quotes, width 100).
 - Don't disable a lint rule to get green. Fix the code. If a rule truly doesn't apply, disable it on
-  that line with a reason (see the `{@html}` icons in `src/routes/(app)/+layout.svelte`).
+  that line with a reason: `// eslint-disable-next-line <rule> -- <why>`.
 
 ## Coding standards and review
 
