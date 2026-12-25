@@ -1,7 +1,38 @@
-import { redirect, error } from '@sveltejs/kit';
+import { redirect, error, fail } from '@sveltejs/kit';
 import type { PageServerLoad, Actions } from './$types';
 import { supabaseAdmin as admin } from '$lib/server/supabase-admin';
 import { todayISO } from '$lib/utils/dates';
+import type { ChemicalAdded } from '$lib/database';
+
+/** Parses a JSON form field that must hold an array; '' means empty. Null when malformed. */
+function jsonArray(value: FormDataEntryValue | null): unknown[] | null {
+	if (!value) return [];
+	if (typeof value !== 'string') return null;
+	try {
+		const parsed: unknown = JSON.parse(value);
+		return Array.isArray(parsed) ? parsed : null;
+	} catch {
+		return null;
+	}
+}
+
+const isString = (v: unknown): v is string => typeof v === 'string';
+
+/** A chemical line, or null when malformed. An empty price (sent as null) counts as 0. */
+function toChemicalAdded(v: unknown): ChemicalAdded | null {
+	if (typeof v !== 'object' || v === null) return null;
+	const c = v as Record<string, unknown>;
+	if (!isString(c.product_id) || !isString(c.name) || !isString(c.unit)) return null;
+	if (typeof c.amount !== 'number') return null;
+	if (c.unit_price !== null && typeof c.unit_price !== 'number') return null;
+	return {
+		product_id: c.product_id,
+		name: c.name,
+		unit: c.unit,
+		unit_price: c.unit_price ?? 0,
+		amount: c.amount
+	};
+}
 
 export const load: PageServerLoad = async ({ locals, params, url }) => {
 	const fromRoute = url.searchParams.get('from') === 'route';
@@ -69,14 +100,19 @@ export const actions: Actions = {
 			? Number(form.get('calcium_hardness'))
 			: null;
 		const notes = form.get('notes') as string | null;
-		const photosRaw = form.get('photos') as string;
-		const photos = photosRaw ? JSON.parse(photosRaw) : [];
-		const tasksRaw = form.get('tasks_completed') as string;
-		const tasks_completed = tasksRaw ? JSON.parse(tasksRaw) : [];
-		const chemicalsRaw = form.get('chemicals_added') as string;
-		const chemicals_added = chemicalsRaw ? JSON.parse(chemicalsRaw) : [];
+		const photos = jsonArray(form.get('photos'));
+		const tasks_completed = jsonArray(form.get('tasks_completed'));
+		const chemicalsRaw = jsonArray(form.get('chemicals_added'));
+		const chemicals_added = chemicalsRaw?.map(toChemicalAdded);
+		if (
+			!photos?.every(isString) ||
+			!tasks_completed?.every(isString) ||
+			!chemicals_added?.every((c): c is ChemicalAdded => c !== null)
+		) {
+			return fail(400, { error: 'The checklist data was invalid. Please reload and try again.' });
+		}
 
-		await admin.from('visit_checklists').upsert(
+		const { error: saveError } = await admin.from('visit_checklists').upsert(
 			{
 				visit_id: params.id,
 				// params.id is verified to belong to the user's org in hooks.server.ts
@@ -95,6 +131,7 @@ export const actions: Actions = {
 			},
 			{ onConflict: 'visit_id' }
 		);
+		if (saveError) return fail(500, { error: 'Could not save the checklist. Please try again.' });
 
 		throw redirect(303, `/visits/${params.id}${fromRoute ? '?from=route' : ''}`);
 	}
