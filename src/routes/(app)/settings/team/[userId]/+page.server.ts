@@ -3,7 +3,7 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import { PUBLIC_GOOGLE_MAPS_KEY } from '$env/static/public';
 import type { PageServerLoad, Actions } from './$types';
 import { supabaseAdmin as admin } from '$lib/server/supabase-admin';
-import { generatePlanVisits, updateVisits } from '$lib/server/visits';
+import { reassignPlan, updateVisits } from '$lib/server/visits';
 import { todayISO } from '$lib/utils/dates';
 import { hasAwayPeriod, memberStatus } from '$lib/utils/availability';
 
@@ -189,40 +189,16 @@ export const actions: Actions = {
 			return fail(400, { error: 'Admins cannot be deactivated.' });
 		}
 
-		const { data: plans } = await admin
+		// Their active plans move to the admin with their upcoming visits (dates kept).
+		const { data: plans, error: plansError } = await admin
 			.from('service_plans')
-			.select('id, property_id, recurrence, preferred_day_of_week, preferred_time, start_date')
+			.select('id')
 			.eq('technician_id', params.userId)
+			.eq('org_id', locals.user!.org_id)
 			.eq('active', true);
-
-		if (plans && plans.length > 0) {
-			const { error: plansError } = await admin
-				.from('service_plans')
-				.update({ technician_id: adminId })
-				.eq('technician_id', params.userId)
-				.eq('active', true);
-			if (plansError) return fail(500, { error: 'Could not reassign the service plans.' });
-
-			for (const plan of plans) {
-				const { error: deleteError } = await admin
-					.from('visits')
-					.delete()
-					.eq('service_plan_id', plan.id)
-					.eq('status', 'pending')
-					.gte('scheduled_date', today);
-				if (deleteError) return fail(500, { error: 'Could not regenerate the visits.' });
-
-				await generatePlanVisits({
-					planId: plan.id,
-					propertyId: plan.property_id,
-					orgId: locals.user!.org_id,
-					technicianId: adminId,
-					recurrence: plan.recurrence,
-					dayOfWeek: plan.preferred_day_of_week,
-					time: plan.preferred_time,
-					startDate: today
-				});
-			}
+		if (plansError) return fail(500, { error: 'Could not load the service plans.' });
+		for (const plan of plans ?? []) {
+			await reassignPlan(locals.user!, plan.id, adminId, 'Technician deactivated');
 		}
 
 		// Upcoming one-off visits (not from a plan) would stay with someone who can't sign in.

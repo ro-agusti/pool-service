@@ -3,8 +3,11 @@ import { redirect, fail, error } from '@sveltejs/kit';
 import { belongsToOrg } from '$lib/server/guards';
 import type { Actions, PageServerLoad } from './$types';
 import { supabaseAdmin as admin } from '$lib/server/supabase-admin';
-import { generatePlanVisits } from '$lib/server/visits';
-import { todayISO } from '$lib/utils/dates';
+import {
+	deleteUpcomingPlanVisits,
+	moveUpcomingPlanVisits,
+	regeneratePlanVisits
+} from '$lib/server/visits';
 import { kmBetween } from '$lib/utils/geo';
 
 export const load: PageServerLoad = async ({ locals, params }) => {
@@ -69,45 +72,53 @@ export const actions: Actions = {
 
 		// The plan must belong to the property in the URL: hooks only check each id against the
 		// org, and the visits below are generated for this property.
-		const { data: plan, error: err } = await admin
+		const { data: before } = await admin
 			.from('service_plans')
-			.update({
-				recurrence,
-				preferred_day_of_week,
-				preferred_time,
-				active,
-				notes,
-				pool_equipment,
-				technician_id
-			})
+			.select(
+				'id, property_id, technician_id, recurrence, preferred_day_of_week, preferred_time, start_date, active'
+			)
 			.eq('id', params.planId)
 			.eq('property_id', params.propertyId)
 			.eq('org_id', orgId)
-			.select('property_id, start_date')
 			.maybeSingle();
+		if (!before) error(404, 'Plan not found');
 
+		const changes = {
+			recurrence,
+			preferred_day_of_week,
+			preferred_time,
+			active,
+			notes,
+			pool_equipment,
+			technician_id
+		};
+		const { error: err } = await admin
+			.from('service_plans')
+			.update(changes)
+			.eq('id', params.planId)
+			.eq('org_id', orgId);
 		if (err) return fail(400, { error: err.message });
-		if (!plan) error(404, 'Plan not found');
 
-		const { error: deleteError } = await admin
-			.from('visits')
-			.delete()
-			.eq('service_plan_id', params.planId)
-			.eq('status', 'pending')
-			.gte('scheduled_date', todayISO());
-		if (deleteError) return fail(500, { error: 'Could not regenerate the visits.' });
+		const scheduleChanged =
+			before.recurrence !== recurrence ||
+			before.preferred_day_of_week !== preferred_day_of_week ||
+			// The database returns 'HH:MM:SS'; the form sends 'HH:MM'.
+			before.preferred_time?.slice(0, 5) !== preferred_time.slice(0, 5);
 
-		if (active) {
-			await generatePlanVisits({
-				planId: params.planId,
-				propertyId: plan.property_id,
-				orgId,
-				technicianId: technician_id,
-				recurrence,
-				dayOfWeek: preferred_day_of_week,
-				time: preferred_time,
-				startDate: plan.start_date
-			});
+		if (!active) {
+			await deleteUpcomingPlanVisits(params.planId, orgId);
+		} else if (!before.active || scheduleChanged) {
+			// A new schedule (or a reactivated plan) needs fresh visits.
+			await regeneratePlanVisits({ ...before, ...changes }, orgId);
+		} else {
+			// Same schedule: keep the visits (and any made by hand), only change who does them.
+			await moveUpcomingPlanVisits(
+				locals.user!,
+				params.planId,
+				before.technician_id,
+				technician_id,
+				'Plan technician changed'
+			);
 		}
 
 		throw redirect(303, `/customers/${params.id}/properties/${params.propertyId}`);
@@ -123,13 +134,7 @@ export const actions: Actions = {
 			.maybeSingle();
 		if (!plan) error(404, 'Plan not found');
 
-		const { error: visitsError } = await admin
-			.from('visits')
-			.delete()
-			.eq('service_plan_id', params.planId)
-			.eq('status', 'pending')
-			.gte('scheduled_date', todayISO());
-		if (visitsError) return fail(500, { error: 'Could not delete the plan.' });
+		await deleteUpcomingPlanVisits(params.planId, locals.user!.org_id);
 
 		const { error: planError } = await admin
 			.from('service_plans')

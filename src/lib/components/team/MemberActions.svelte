@@ -136,7 +136,7 @@
 							<li>
 								· Reassign all {assignedCount} propert{assignedCount !== 1 ? 'ies' : 'y'} to you
 							</li>
-							<li>· Regenerate future visits under your name</li>
+							<li>· Move their upcoming visits to you (dates stay the same)</li>
 							<li>· Disable {member.name}'s login</li>
 						</ul>
 						<p class="text-xs text-muted mt-2">You can reactivate them later from this page.</p>

@@ -152,3 +152,107 @@ export async function generatePlanVisits(plan: PlanVisitsInput) {
 	const { error: insertError } = await supabaseAdmin.from('visits').insert(visits);
 	if (insertError) error(500, 'Could not create the plan visits');
 }
+
+// ── Plan changes ─────────────────────────────────────────────────────────────
+
+/** The plan columns needed to rebuild its schedule. */
+export interface PlanSchedule {
+	id: string;
+	property_id: string;
+	technician_id: string;
+	recurrence: string;
+	preferred_day_of_week: number;
+	preferred_time: string;
+	start_date: string;
+}
+
+/** Deletes the plan's pending visits from today on. Past and non-pending visits stay. */
+export async function deleteUpcomingPlanVisits(planId: string, orgId: string) {
+	const { error: deleteError } = await supabaseAdmin
+		.from('visits')
+		.delete()
+		.eq('service_plan_id', planId)
+		.eq('org_id', orgId)
+		.eq('status', 'pending')
+		.gte('scheduled_date', todayISO());
+	if (deleteError) error(500, 'Could not remove the plan’s upcoming visits');
+}
+
+/**
+ * Replaces the plan's upcoming pending visits with a fresh schedule from its day, time and
+ * recurrence. Use it when one of those changes: hand-made changes to those visits are lost.
+ * For a technician-only change use `moveUpcomingPlanVisits`, which keeps them.
+ */
+export async function regeneratePlanVisits(plan: PlanSchedule, orgId: string) {
+	await deleteUpcomingPlanVisits(plan.id, orgId);
+	await generatePlanVisits({
+		planId: plan.id,
+		propertyId: plan.property_id,
+		orgId,
+		technicianId: plan.technician_id,
+		recurrence: plan.recurrence,
+		dayOfWeek: plan.preferred_day_of_week,
+		time: plan.preferred_time,
+		startDate: plan.start_date
+	});
+}
+
+/**
+ * Moves the plan's upcoming pending visits from `fromTechId` to `toTechId`, logging each
+ * change. Visits keep their date, including ones rescheduled by hand; visits someone already
+ * gave to another technician stay with them.
+ */
+export async function moveUpcomingPlanVisits(
+	actor: Actor,
+	planId: string,
+	fromTechId: string,
+	toTechId: string,
+	reason: string
+) {
+	if (fromTechId === toTechId) return;
+	const { data: visits, error: readError } = await supabaseAdmin
+		.from('visits')
+		.select('id')
+		.eq('service_plan_id', planId)
+		.eq('org_id', actor.org_id)
+		.eq('technician_id', fromTechId)
+		.eq('status', 'pending')
+		.gte('scheduled_date', todayISO());
+	if (readError) error(500, 'Could not load the plan’s visits');
+	await updateVisits(
+		actor,
+		(visits ?? []).map((v) => v.id),
+		{ technicianId: toTechId },
+		reason
+	);
+}
+
+/**
+ * Gives an active plan, and its upcoming visits, to another technician. The caller checks
+ * that `technicianId` belongs to the org. Returns false if the plan isn't in the actor's org.
+ */
+export async function reassignPlan(
+	actor: Actor,
+	planId: string,
+	technicianId: string,
+	reason = 'Plan reassigned'
+): Promise<boolean> {
+	const { data: plan, error: readError } = await supabaseAdmin
+		.from('service_plans')
+		.select('technician_id')
+		.eq('id', planId)
+		.eq('org_id', actor.org_id)
+		.maybeSingle();
+	if (readError) error(500, 'Could not load the plan');
+	if (!plan) return false;
+
+	const { error: updateError } = await supabaseAdmin
+		.from('service_plans')
+		.update({ technician_id: technicianId })
+		.eq('id', planId)
+		.eq('org_id', actor.org_id);
+	if (updateError) error(500, 'Could not reassign the plan');
+
+	await moveUpcomingPlanVisits(actor, planId, plan.technician_id, technicianId, reason);
+	return true;
+}
