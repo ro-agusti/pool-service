@@ -4,6 +4,7 @@ import { error, redirect } from '@sveltejs/kit';
 import { supabaseAdmin as admin } from '$lib/server/supabase-admin';
 import { technicianNames } from '$lib/server/technicians';
 import type { Tables } from '$lib/database';
+import { PLAN_TIME_SLOTS } from '$lib/constants';
 import { nowMinutes, todayISO, weekOf } from '$lib/utils/dates';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
@@ -118,7 +119,7 @@ export const actions: Actions = {
 
 		const { data: visits } = await admin
 			.from('visits')
-			.select('id, properties(address, suburb, lat, lng)')
+			.select('id, scheduled_time, properties(address, suburb, lat, lng)')
 			.eq('org_id', locals.user!.org_id)
 			.in('id', visitIds);
 
@@ -189,8 +190,10 @@ export const actions: Actions = {
 				...optimizedOrder.map((i: number) => intermediateVisits[i])
 			].filter(Boolean);
 
-			// The server's clock is usually UTC: ETAs must start from Sydney's time.
-			let currentMins = nowMinutes();
+			let currentMins = routeStartMinutes(
+				selectedDate,
+				validVisits.map((v) => v.scheduled_time)
+			);
 
 			// legs[0] runs from the origin to the first intermediate. Without an origin the first
 			// visit is the starting point, so it has no leg and visit i arrives via legs[i - 1].
@@ -290,4 +293,21 @@ async function saveRoute(
 			.insert(routeVisits.map((rv) => ({ ...rv, route_id: route.id })));
 		if (stopsError) error(500, 'Could not save the route stops');
 	}
+}
+
+/**
+ * Minutes since midnight the day's ETAs count from. Today it's now in Sydney (the server's clock is
+ * usually UTC). Any other day it's the earliest booked time, or the first bookable slot.
+ */
+function routeStartMinutes(date: string, times: (string | null)[]): number {
+	if (date === todayISO()) return nowMinutes();
+	const booked = times
+		.filter((t): t is string => !!t)
+		.map((t) => {
+			const [h, m] = t.slice(0, 5).split(':').map(Number);
+			return h * 60 + m;
+		});
+	if (booked.length > 0) return Math.min(...booked);
+	const [h, m] = PLAN_TIME_SLOTS[0].split(':').map(Number);
+	return h * 60 + m;
 }
