@@ -149,6 +149,7 @@ export async function generatePlanVisits(plan: PlanVisitsInput) {
 	}
 
 	if (visits.length === 0) return;
+	// org-scope-ok: every row carries plan.orgId (built above)
 	const { error: insertError } = await supabaseAdmin.from('visits').insert(visits);
 	if (insertError) error(500, 'Could not create the plan visits');
 }
