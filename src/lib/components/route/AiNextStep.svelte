@@ -81,6 +81,7 @@
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify(buildRequest())
 			});
+			if (!res.ok) throw new Error(`AI day request failed: ${res.status}`);
 			suggestion = (await res.json()) as AiDaySuggestion;
 		} catch {
 			error = 'Could not get suggestion. Try again.';
