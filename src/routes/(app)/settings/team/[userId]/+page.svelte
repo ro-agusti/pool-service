@@ -60,7 +60,7 @@
 		</p>
 	{/if}
 
-	{#if member.status === 'away' && member.away_from && member.away_to}
+	{#if member.awayPlanned && member.away_from && member.away_to}
 		<AwayBanner from={member.away_from} to={member.away_to} />
 	{/if}
 

@@ -5,7 +5,7 @@ import type { PageServerLoad, Actions } from './$types';
 import { supabaseAdmin as admin } from '$lib/server/supabase-admin';
 import { generatePlanVisits, updateVisits } from '$lib/server/visits';
 import { todayISO } from '$lib/utils/dates';
-import { memberStatus } from '$lib/utils/availability';
+import { hasAwayPeriod, memberStatus } from '$lib/utils/availability';
 
 export const load: PageServerLoad = async ({ locals, params }) => {
 	if (locals.user?.role !== 'admin') throw redirect(303, '/settings');
@@ -45,7 +45,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 		.gte('scheduled_date', today);
 
 	return {
-		member: { ...member, status },
+		member: { ...member, status, awayPlanned: hasAwayPeriod(member, today) },
 		plans: plans ?? [],
 		pendingVisits: pendingVisits ?? 0
 	};

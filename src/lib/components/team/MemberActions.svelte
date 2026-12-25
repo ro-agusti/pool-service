@@ -13,6 +13,8 @@
 			name: string | null;
 			role: string;
 			status: MemberStatus;
+			/** Has a current or upcoming away period (cancelled from the banner). */
+			awayPlanned: boolean;
 			away_from: string | null;
 			away_to: string | null;
 		};
@@ -63,7 +65,7 @@
 	</div>
 {:else}
 	<div class="space-y-3">
-		{#if member.status !== 'away'}
+		{#if !member.awayPlanned}
 			<ExpandablePanel
 				bind:open={showAway}
 				icon="alert-circle"
