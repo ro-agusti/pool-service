@@ -8,7 +8,7 @@
 	import WeekStrip from '$lib/components/WeekStrip.svelte';
 	import OriginPicker from '$lib/components/route/OriginPicker.svelte';
 	import RouteMap from '$lib/components/route/RouteMap.svelte';
-	import AiNextStep from '$lib/components/route/AiNextStep.svelte';
+	import NextStep from '$lib/components/route/NextStep.svelte';
 	import RouteStopCard from '$lib/components/route/RouteStopCard.svelte';
 
 	let { data }: { data: PageData } = $props();
@@ -88,7 +88,7 @@
 	<RouteMap {origin} {stops} />
 
 	{#if visits.length > 0}
-		<AiNextStep {origin} {stops} backlog={backlog ?? []} {selectedDate} />
+		<NextStep {origin} {stops} backlog={backlog ?? []} {selectedDate} />
 
 		<form method="POST" action="?/optimizeRoute" class="mb-4">
 			<input type="hidden" name="date" value={selectedDate} />
