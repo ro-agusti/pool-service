@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import type { PageData } from './$types';
 	import DetailRows from '$lib/components/DetailRows.svelte';
 	import Icon from '$lib/components/Icon.svelte';
@@ -9,6 +10,7 @@
 	let { data }: { data: PageData } = $props();
 	let { property, customer, plans, nextVisit, visitHistory } = $derived(data);
 
+	let isAdmin = $derived(page.data.user?.role === 'admin');
 	let propertyHref = $derived(`/customers/${customer?.id}/properties/${property.id}`);
 </script>
 
@@ -27,13 +29,15 @@
 					{[property.suburb, property.state, property.postcode].filter(Boolean).join(' ')}
 				</p>
 			</div>
-			<a
-				href="{propertyHref}/edit"
-				aria-label="Edit property"
-				class="flex-shrink-0 p-2 border border-border rounded-lg text-muted hover:text-text hover:bg-surface transition-colors"
-			>
-				<Icon name="edit" />
-			</a>
+			{#if isAdmin}
+				<a
+					href="{propertyHref}/edit"
+					aria-label="Edit property"
+					class="flex-shrink-0 p-2 border border-border rounded-lg text-muted hover:text-text hover:bg-surface transition-colors"
+				>
+					<Icon name="edit" />
+				</a>
+			{/if}
 		</div>
 	</div>
 
@@ -53,7 +57,7 @@
 		]}
 	/>
 
-	<ServicePlans {plans} {propertyHref} />
+	<ServicePlans {plans} {propertyHref} {isAdmin} />
 
 	<VisitHistory visits={visitHistory ?? []} propertyId={property.id} />
 </div>

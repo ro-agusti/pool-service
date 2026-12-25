@@ -14,9 +14,11 @@
 		plans: Plan[];
 		/** `/customers/<id>/properties/<id>` */
 		propertyHref: string;
+		/** Only admins can add, edit or delete plans. */
+		isAdmin: boolean;
 	}
 
-	let { plans, propertyHref }: Props = $props();
+	let { plans, propertyHref, isAdmin }: Props = $props();
 
 	type Filter = 'active' | 'inactive' | 'all';
 	const FILTERS = [
@@ -39,7 +41,7 @@
 
 <CollapsibleSection title="Service plan" class="mb-6">
 	{#snippet actions()}
-		{#if !hasActive}
+		{#if isAdmin && !hasActive}
 			<a
 				href="{propertyHref}/plans/new"
 				class="flex items-center gap-1.5 px-3 py-1.5 bg-primary text-white text-sm font-medium rounded-lg hover:bg-primary-dark transition-colors"
@@ -47,7 +49,7 @@
 				<span class="text-lg leading-none">+</span>
 				<span class="hidden sm:inline">Add plan</span>
 			</a>
-		{:else}
+		{:else if isAdmin}
 			<div class="relative group">
 				<button
 					type="button"
@@ -83,7 +85,7 @@
 	{:else}
 		<div class="bg-card border border-border rounded-xl overflow-hidden divide-y divide-border">
 			{#each shown as plan (plan.id)}
-				<ServicePlanCard {plan} planHref="{propertyHref}/plans/{plan.id}" />
+				<ServicePlanCard {plan} planHref="{propertyHref}/plans/{plan.id}" {isAdmin} />
 			{/each}
 		</div>
 	{/if}

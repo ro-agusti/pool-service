@@ -32,6 +32,17 @@ export function belongsToOrg(table: OrgTable, id: string | null | undefined, org
 	return allBelongToOrg(table, [id], orgId);
 }
 
+/** True when the visit belongs to `orgId` and is assigned to `userId`. */
+export async function visitAssignedTo(visitId: string, userId: string, orgId: string) {
+	const { count, error } = await supabaseAdmin
+		.from('visits')
+		.select('id', { count: 'exact', head: true })
+		.eq('id', visitId)
+		.eq('org_id', orgId)
+		.eq('technician_id', userId);
+	return !error && count === 1;
+}
+
 // ── Route params ─────────────────────────────────────────────────────────────
 
 /** Which table each dynamic route param refers to. `id` depends on the route. */
